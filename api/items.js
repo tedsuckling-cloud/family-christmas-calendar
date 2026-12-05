@@ -2,10 +2,36 @@
 // Uses Upstash Redis (add it free from Vercel > Storage > Upstash for Redis).
 // With no database connected it falls back to memory, which is only for local testing.
 import { Redis } from '@upstash/redis';
+import { createClient } from 'redis';
 
-const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-const redis = url && token ? new Redis({ url, token }) : null;
+// Find the database settings whatever prefix Vercel gave them
+// (e.g. KV_REST_API_URL, STORAGE_KV_REST_API_URL, UPSTASH_REDIS_REST_URL, REDIS_URL).
+const env = process.env;
+const findEnv = (re, exclude) => {
+  const k = Object.keys(env).find((n) => re.test(n) && !(exclude && exclude.test(n)) && env[n]);
+  return k ? env[k] : undefined;
+};
+const restUrl = findEnv(/(KV_REST_API_URL|REDIS_REST_URL)$/);
+const restToken = findEnv(/(KV_REST_API_TOKEN|REDIS_REST_TOKEN)$/, /READ_ONLY/);
+const tcpUrl = findEnv(/(REDIS_URL|KV_URL)$/);
+
+let redis = null;
+if (restUrl && restToken) {
+  redis = new Redis({ url: restUrl, token: restToken });
+} else if (tcpUrl && /^rediss?:\/\//.test(tcpUrl)) {
+  // Standard Redis connection string (e.g. the "Redis" option in Vercel Storage)
+  const client = createClient({ url: tcpUrl });
+  client.on('error', () => {});
+  let ready;
+  const c = () => (ready ||= client.connect().then(() => client));
+  redis = {
+    hgetall: async (k) => (await c()).hGetAll(k),
+    hget: async (k, f) => (await c()).hGet(k, f),
+    hset: async (k, obj) => (await c()).hSet(k, Object.fromEntries(Object.entries(obj).map(([a, b]) => [a, String(b)]))),
+    hdel: async (k, f) => (await c()).hDel(k, f),
+    hincrby: async (k, f, n) => (await c()).hIncrBy(k, f, n),
+  };
+}
 
 const ITEMS = 'xmascal:items';
 const VOTES = 'xmascal:votes';
@@ -71,7 +97,10 @@ export default async function handler(req, res) {
       const list = Object.values(items)
         .map((i) => (typeof i === 'string' ? JSON.parse(i) : i))
         .map((i) => ({ ...i, votes: Number(votes[i.id]) || 0 }));
-      return res.status(200).json({ items: list, storage: redis ? 'database' : 'memory' });
+      const out = { items: list, storage: redis ? 'database' : 'memory' };
+      // Help with setup: list the names (never the values) of any database-looking settings
+      if (!redis) out.envNames = Object.keys(env).filter((n) => /REDIS|KV_|UPSTASH/.test(n));
+      return res.status(200).json(out);
     }
 
     if (req.method === 'POST') {

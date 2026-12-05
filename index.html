@@ -263,7 +263,8 @@
     try {
       const data = await api('GET');
       const json = JSON.stringify(data.items);
-      if (data.storage === 'memory') setStatus('⚠️ Test mode: no database connected, so changes will not be saved. See the README to add one.', true);
+      if (data.storage === 'memory') setStatus('⚠️ Test mode: no database connected, so changes will not be saved. '
+        + (data.envNames && data.envNames.length ? `Settings found: ${data.envNames.join(', ')}` : 'No database settings found. Connect one in Vercel > Storage, then redeploy.'), true);
       else setStatus('');
       if (json !== lastJson) { lastJson = json; items = data.items; render(); }
     } catch (e) {
