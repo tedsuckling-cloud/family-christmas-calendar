@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Family Christmas Planner</title>
+<meta name="description" content="Our shared plans and ideas for the Christmas holidays">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+<style>
+  :root {
+    --bg: #fbf7f0;
+    --card: #ffffff;
+    --ink: #1f2a24;
+    --muted: #6b746e;
+    --line: #ece5d8;
+    --red: #c8102e;
+    --red-soft: #fde8eb;
+    --green: #1f5f3f;
+    --green-soft: #e6f2ea;
+    --gold: #d99a1e;
+    --gold-soft: #fdf3dc;
+    --radius: 16px;
+    --shadow: 0 1px 2px rgba(31,42,36,.06), 0 4px 14px rgba(31,42,36,.05);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    padding-bottom: calc(90px + env(safe-area-inset-bottom));
+  }
+  button { font: inherit; cursor: pointer; }
+  header {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(251,247,240,.94); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 0 16px; }
+  .top { display: flex; align-items: center; gap: 12px; padding: 14px 0 10px; }
+  .top h1 { font-size: 20px; margin: 0; letter-spacing: -.01em; flex: 1; line-height: 1.2; }
+  .top h1 small { display: block; font-size: 13px; font-weight: 500; color: var(--muted); }
+  .pill {
+    border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    border-radius: 999px; padding: 7px 14px; font-size: 14px; font-weight: 600; white-space: nowrap;
+  }
+  .pill:active { transform: scale(.97); }
+  .strip { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 12px; scrollbar-width: none; }
+  .strip::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: 0 0 auto; width: 46px; padding: 6px 0 7px; border-radius: 12px; text-align: center;
+    border: 1px solid var(--line); background: var(--card); color: var(--ink); position: relative;
+  }
+  .chip .dow { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); display: block; }
+  .chip .num { font-size: 16px; font-weight: 700; display: block; }
+  .chip .dots { position: absolute; left: 0; right: 0; bottom: 3px; display: flex; justify-content: center; gap: 2px; }
+  .chip .dots i { width: 4px; height: 4px; border-radius: 50%; background: var(--green); }
+  .chip .dots i.idea { background: var(--gold); }
+  .chip.special { border-color: #f1b8c1; background: var(--red-soft); }
+  .chip.today { background: var(--green); border-color: var(--green); color: #fff; }
+  .chip.today .dow { color: rgba(255,255,255,.8); }
+  .chip.today .dots i { background: #fff; }
+  .chip.past { opacity: .45; }
+
+  .status { font-size: 13px; color: var(--muted); text-align: center; padding: 10px 0 0; min-height: 28px; }
+  .status.warn { color: var(--red); }
+
+  .month { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 26px 4px 10px; }
+  .day {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow); margin: 0 0 12px; padding: 14px 16px 12px; scroll-margin-top: 140px;
+  }
+  .day.today { border-color: var(--green); box-shadow: 0 0 0 2px var(--green-soft), var(--shadow); }
+  .day.special { background: linear-gradient(180deg, var(--red-soft), #fff 60px); }
+  .day.past { opacity: .6; }
+  .dayhead { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
+  .dayhead h2 { font-size: 18px; margin: 0; letter-spacing: -.01em; }
+  .tag { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--red); color: #fff; white-space: nowrap; }
+  .tag.now { background: var(--green); }
+  .dayhead .add { margin-left: auto; border: 0; background: var(--green-soft); color: var(--green); font-weight: 700; font-size: 14px; border-radius: 999px; padding: 6px 12px; }
+  .empty { color: var(--muted); font-size: 14px; margin: 8px 0 2px; }
+  .section-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin: 12px 0 4px; }
+  .section-label.plans { color: var(--green); }
+  .section-label.ideas { color: var(--gold); }
+
+  .item { display: flex; align-items: flex-start; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+  .section-label + .item { border-top: 0; }
+  .item .body { flex: 1; min-width: 0; cursor: pointer; }
+  .item .title { font-weight: 600; word-wrap: break-word; }
+  .item .time { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--green); margin-right: 6px; }
+  .item .notes { font-size: 14px; color: var(--ink); opacity: .8; white-space: pre-wrap; word-wrap: break-word; margin-top: 2px; }
+  .item .by { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .mark { width: 8px; height: 8px; border-radius: 50%; margin-top: 8px; flex: 0 0 auto; background: var(--green); }
+  .mark.idea { background: var(--gold); }
+  .vote {
+    flex: 0 0 auto; border: 1px solid var(--line); background: #fff; border-radius: 12px; padding: 4px 10px;
+    font-size: 14px; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 4px;
+  }
+  .vote.on { background: var(--gold-soft); border-color: var(--gold); }
+
+  .fab {
+    position: fixed; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 20;
+    border: 0; background: var(--red); color: #fff; font-weight: 700; font-size: 16px;
+    padding: 14px 20px; border-radius: 999px; box-shadow: 0 6px 20px rgba(200,16,46,.35);
+  }
+
+  /* Modal */
+  .backdrop { position: fixed; inset: 0; background: rgba(20,26,22,.45); z-index: 50; display: none; align-items: flex-end; justify-content: center; }
+  .backdrop.open { display: flex; }
+  .sheet {
+    background: #fff; width: 100%; max-width: 560px; border-radius: 20px 20px 0 0;
+    padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); max-height: 92vh; overflow-y: auto;
+    animation: up .18s ease-out;
+  }
+  @media (min-width: 640px) { .backdrop { align-items: center; } .sheet { border-radius: 20px; } }
+  @keyframes up { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .sheet h3 { margin: 0 0 14px; font-size: 18px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--bg); padding: 4px; border-radius: 12px; margin-bottom: 14px; }
+  .seg button { border: 0; background: transparent; padding: 9px; border-radius: 9px; font-weight: 600; color: var(--muted); }
+  .seg button.on { background: #fff; color: var(--ink); box-shadow: var(--shadow); }
+  .seg button.on[data-type=plan] { color: var(--green); }
+  .seg button.on[data-type=idea] { color: #a87410; }
+  label { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin: 0 0 4px; }
+  .field { margin-bottom: 12px; }
+  input, textarea, select {
+    width: 100%; font: inherit; font-size: 16px; color: var(--ink); background: #fff;
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; outline: none;
+  }
+  input:focus, textarea:focus, select:focus { border-color: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
+  textarea { min-height: 70px; resize: vertical; }
+  .row { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; }
+  .actions { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+  .btn { border: 0; border-radius: 12px; padding: 12px 16px; font-weight: 700; }
+  .btn.primary { background: var(--green); color: #fff; flex: 1; }
+  .btn.ghost { background: var(--bg); color: var(--ink); }
+  .btn.danger { background: transparent; color: var(--red); padding-left: 4px; padding-right: 4px; }
+  .btn.promote { background: var(--green-soft); color: var(--green); width: 100%; margin-bottom: 10px; }
+  .err { color: var(--red); font-size: 14px; min-height: 18px; margin-bottom: 4px; }
+  .hint { font-size: 13px; color: var(--muted); margin: -4px 0 14px; }
+  footer { text-align: center; color: var(--muted); font-size: 13px; padding: 20px 0 10px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <h1>🎄 Family Christmas Planner <small id="range">Plans &amp; ideas for every day</small></h1>
+      <button class="pill" id="todayBtn">Today</button>
+    </div>
+    <nav class="strip" id="strip" aria-label="Jump to a day"></nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="status" id="status">Loading…</div>
+  <div id="days"></div>
+  <footer>Anyone with the link can add, edit or vote. Updates every few seconds.</footer>
+</main>
+
+<button class="fab" id="fab">＋ Add</button>
+
+<div class="backdrop" id="backdrop" role="dialog" aria-modal="true">
+  <form class="sheet" id="form" autocomplete="off">
+    <h3 id="formTitle">Add to the calendar</h3>
+    <div class="seg" id="seg">
+      <button type="button" data-type="idea">💡 Idea</button>
+      <button type="button" data-type="plan">✅ Plan</button>
+    </div>
+    <p class="hint" id="typeHint"></p>
+    <button type="button" class="btn promote" id="promoteBtn" hidden>✅ Make this a plan</button>
+    <div class="field">
+      <label for="fTitle">What</label>
+      <input id="fTitle" maxlength="120" placeholder="e.g. Beach day at Raglan" required>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label for="fDate">Day</label>
+        <select id="fDate"></select>
+      </div>
+      <div class="field">
+        <label for="fTime">Time (optional)</label>
+        <input id="fTime" type="time">
+      </div>
+    </div>
+    <div class="field">
+      <label for="fNotes">Notes (optional)</label>
+      <textarea id="fNotes" maxlength="600" placeholder="Who's keen, what to bring, where to meet…"></textarea>
+    </div>
+    <div class="field">
+      <label for="fBy">Your name (optional)</label>
+      <input id="fBy" maxlength="40" placeholder="So everyone knows whose idea it was">
+    </div>
+    <div class="err" id="err"></div>
+    <div class="actions">
+      <button type="button" class="btn danger" id="delBtn" hidden>Delete</button>
+      <button type="button" class="btn ghost" id="cancelBtn">Cancel</button>
+      <button type="submit" class="btn primary" id="saveBtn">Save</button>
+    </div>
+  </form>
+</div>
+
+<script>
+(() => {
+  // ---- Settings: change these dates to cover a different period ----
+  const START = '2026-12-05';
+  const END = '2027-01-17';
+  const SPECIAL = {
+    '12-24': 'Christmas Eve',
+    '12-25': 'Christmas Day 🎄',
+    '12-26': 'Boxing Day',
+    '12-31': "New Year's Eve 🎆",
+    '01-01': "New Year's Day",
+    '01-02': 'Day after New Year',
+  };
+  const POLL_MS = 10000;
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  };
+
+  // Build the list of days (local dates, no timezone surprises)
+  const parse = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+  const key = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  const days = [];
+  for (let d = parse(START); d <= parse(END); d.setDate(d.getDate() + 1)) days.push(key(d));
+  const todayKey = () => key(new Date());
+  const fmtLong = (k) => parse(k).toLocaleDateString('en-NZ', { weekday: 'long', day: 'numeric', month: 'long' });
+  const fmtShort = (k) => parse(k).toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short' });
+  const special = (k) => SPECIAL[k.slice(5)];
+  const fmtTime = (t) => {
+    if (!t) return '';
+    const [h, m] = t.split(':').map(Number);
+    const ap = h >= 12 ? 'pm' : 'am';
+    const hh = h % 12 || 12;
+    return m ? `${hh}:${String(m).padStart(2, '0')}${ap}` : `${hh}${ap}`;
+  };
+  $('range').textContent = `${fmtShort(START)} – ${fmtShort(END)}`;
+
+  let items = [];
+  let myVotes = store.get('xmascal-votes', {});
+  let editing = null;   // item being edited, or null for new
+  let formType = 'idea';
+  let lastJson = '';
+
+  // ---------- API ----------
+  async function api(method, body) {
+    const res = await fetch('/api/items', {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Could not reach the calendar');
+    return data;
+  }
+
+  function setStatus(msg, warn) { const s = $('status'); s.textContent = msg; s.classList.toggle('warn', !!warn); }
+
+  async function load(quiet) {
+    try {
+      const data = await api('GET');
+      const json = JSON.stringify(data.items);
+      if (data.storage === 'memory') setStatus('⚠️ Test mode: no database connected, so changes will not be saved. See the README to add one.', true);
+      else setStatus('');
+      if (json !== lastJson) { lastJson = json; items = data.items; render(); }
+    } catch (e) {
+      if (!quiet) setStatus('Could not load the calendar. Check your connection and refresh.', true);
+    }
+  }
+
+  // ---------- Render ----------
+  function render() {
+    const today = todayKey();
+    const byDay = {};
+    for (const it of items) (byDay[it.date] ||= []).push(it);
+
+    // Strip
+    $('strip').innerHTML = days.map((k) => {
+      const list = byDay[k] || [];
+      const plans = list.filter((i) => i.type === 'plan').length;
+      const ideas = list.length - plans;
+      const dt = parse(k);
+      const dots = [...Array(Math.min(plans, 3)).fill('<i></i>'), ...Array(Math.min(ideas, 3 - Math.min(plans, 3))).fill('<i class="idea"></i>')].join('');
+      const cls = ['chip', k === today && 'today', special(k) && 'special', k < today && 'past'].filter(Boolean).join(' ');
+      return `<button class="${cls}" data-jump="${k}" title="${esc(fmtLong(k))}">
+        <span class="dow">${dt.toLocaleDateString('en-NZ', { weekday: 'short' })}</span>
+        <span class="num">${dt.getDate()}</span>
+        <span class="dots">${dots}</span></button>`;
+    }).join('');
+
+    // Days
+    let html = '';
+    let month = '';
+    for (const k of days) {
+      const m = parse(k).toLocaleDateString('en-NZ', { month: 'long', year: 'numeric' });
+      if (m !== month) { month = m; html += `<div class="month">${esc(m)}</div>`; }
+      const list = byDay[k] || [];
+      const plans = list.filter((i) => i.type === 'plan')
+        .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99') || a.created - b.created);
+      const ideas = list.filter((i) => i.type !== 'plan')
+        .sort((a, b) => b.votes - a.votes || a.created - b.created);
+      const sp = special(k);
+      const cls = ['day', k === today && 'today', sp && 'special', k < today && 'past'].filter(Boolean).join(' ');
+      html += `<section class="${cls}" id="d-${k}">
+        <div class="dayhead">
+          <h2>${esc(fmtLong(k))}</h2>
+          ${k === today ? '<span class="tag now">Today</span>' : sp ? `<span class="tag">${esc(sp)}</span>` : ''}
+          <button class="add" data-add="${k}">＋</button>
+        </div>
+        ${k === today && sp ? `<div class="empty" style="color:var(--red);font-weight:600">${esc(sp)}</div>` : ''}
+        ${!list.length ? '<div class="empty">Nothing yet. Tap ＋ to add an idea.</div>' : ''}
+        ${plans.length ? '<div class="section-label plans">Plans</div>' + plans.map(row).join('') : ''}
+        ${ideas.length ? '<div class="section-label ideas">Ideas</div>' + ideas.map(row).join('') : ''}
+      </section>`;
+    }
+    $('days').innerHTML = html;
+  }
+
+  function row(it) {
+    const isPlan = it.type === 'plan';
+    const voted = !!myVotes[it.id];
+    return `<div class="item">
+      <span class="mark ${isPlan ? '' : 'idea'}"></span>
+      <div class="body" data-edit="${esc(it.id)}">
+        <div class="title">${it.time ? `<span class="time">${esc(fmtTime(it.time))}</span>` : ''}${esc(it.title)}</div>
+        ${it.notes ? `<div class="notes">${esc(it.notes)}</div>` : ''}
+        ${it.by ? `<div class="by">${isPlan ? 'Added' : 'Idea'} by ${esc(it.by)}</div>` : ''}
+      </div>
+      ${isPlan ? '' : `<button class="vote ${voted ? 'on' : ''}" data-vote="${esc(it.id)}" aria-label="Thumbs up">👍 ${it.votes || ''}</button>`}
+    </div>`;
+  }
+
+  // ---------- Form ----------
+  $('fDate').innerHTML = days.map((k) => `<option value="${k}">${esc(fmtShort(k))}${special(k) ? ' · ' + esc(special(k).replace(/ [^\w\s']+$/, '')) : ''}</option>`).join('');
+
+  function setType(t) {
+    formType = t;
+    for (const b of $('seg').children) b.classList.toggle('on', b.dataset.type === t);
+    $('typeHint').textContent = t === 'plan'
+      ? 'A plan is happening. It shows at the top of the day, in time order.'
+      : 'An idea is a suggestion. Everyone can give it a 👍 and the favourites rise to the top.';
+    $('promoteBtn').hidden = !(editing && editing.type !== 'plan');
+  }
+
+  function openForm(date, item) {
+    editing = item || null;
+    $('formTitle').textContent = item ? 'Edit' : 'Add to the calendar';
+    $('fTitle').value = item?.title || '';
+    $('fDate').value = item?.date || date || (days.includes(todayKey()) ? todayKey() : days[0]);
+    $('fTime').value = item?.time || '';
+    $('fNotes').value = item?.notes || '';
+    $('fBy').value = item ? (item.by || '') : store.get('xmascal-name', '');
+    $('delBtn').hidden = !item;
+    $('err').textContent = '';
+    setType(item?.type || 'idea');
+    $('backdrop').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => { if (!item) $('fTitle').focus(); }, 50);
+  }
+  function closeForm() {
+    $('backdrop').classList.remove('open');
+    document.body.style.overflow = '';
+    editing = null;
+  }
+
+  async function save(e) {
+    e && e.preventDefault();
+    const fields = {
+      title: $('fTitle').value.trim(),
+      date: $('fDate').value,
+      time: $('fTime').value,
+      notes: $('fNotes').value.trim(),
+      by: $('fBy').value.trim(),
+      type: formType,
+    };
+    if (!fields.title) { $('err').textContent = 'Please say what it is.'; return; }
+    if (fields.by) store.set('xmascal-name', fields.by);
+    $('saveBtn').disabled = true;
+    try {
+      if (editing) await api('POST', { action: 'update', id: editing.id, fields });
+      else await api('POST', { action: 'add', item: fields });
+      const date = fields.date;
+      closeForm();
+      lastJson = '';
+      await load();
+      document.getElementById('d-' + date)?.scrollIntoView({ block: 'start' });
+    } catch (err) {
+      $('err').textContent = err.message;
+    } finally {
+      $('saveBtn').disabled = false;
+    }
+  }
+
+  async function remove() {
+    if (!editing) return;
+    if (!confirm(`Delete "${editing.title}"?`)) return;
+    try {
+      await api('POST', { action: 'delete', id: editing.id });
+      closeForm(); lastJson = ''; await load();
+    } catch (err) { $('err').textContent = err.message; }
+  }
+
+  async function vote(id) {
+    const on = !!myVotes[id];
+    const it = items.find((i) => i.id === id);
+    if (!it) return;
+    // optimistic update
+    it.votes = Math.max(0, (it.votes || 0) + (on ? -1 : 1));
+    if (on) delete myVotes[id]; else myVotes[id] = 1;
+    store.set('xmascal-votes', myVotes);
+    render();
+    try {
+      const { votes } = await api('POST', { action: 'vote', id, delta: on ? -1 : 1 });
+      it.votes = votes; lastJson = ''; render();
+    } catch { setStatus('Vote did not save. Try again.', true); }
+  }
+
+  function jumpTo(k) {
+    const el = document.getElementById('d-' + k);
+    if (el) el.scrollIntoView({ block: 'start' });
+  }
+
+  // ---------- Events ----------
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-add],[data-edit],[data-vote],[data-jump]');
+    if (!t) return;
+    if (t.dataset.add) openForm(t.dataset.add);
+    else if (t.dataset.edit) openForm(null, items.find((i) => i.id === t.dataset.edit));
+    else if (t.dataset.vote) vote(t.dataset.vote);
+    else if (t.dataset.jump) jumpTo(t.dataset.jump);
+  });
+  $('seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setType(b.dataset.type); });
+  $('promoteBtn').addEventListener('click', () => { setType('plan'); save(); });
+  $('form').addEventListener('submit', save);
+  $('cancelBtn').addEventListener('click', closeForm);
+  $('delBtn').addEventListener('click', remove);
+  $('backdrop').addEventListener('click', (e) => { if (e.target === $('backdrop')) closeForm(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeForm(); });
+  $('fab').addEventListener('click', () => openForm());
+  $('todayBtn').addEventListener('click', () => {
+    const t = todayKey();
+    jumpTo(days.includes(t) ? t : (t < days[0] ? days[0] : days[days.length - 1]));
+  });
+
+  // ---------- Start ----------
+  render();
+  load().then(() => {
+    const t = todayKey();
+    if (days.includes(t) && t !== days[0]) setTimeout(() => jumpTo(t), 50);
+  });
+  setInterval(() => { if (!document.hidden && !$('backdrop').classList.contains('open')) load(true); }, POLL_MS);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) load(true); });
+})();
+</script>
+</body>
+</html>
