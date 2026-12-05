@@ -12,6 +12,15 @@ http.createServer(async (req, res) => {
     res.json = (obj) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(obj)); };
     return handler(req, res);
   }
+  const types = { '.png': 'image/png', '.js': 'text/javascript', '.webmanifest': 'application/manifest+json' };
+  const path = req.url.split('?')[0];
+  const ext = Object.keys(types).find((e) => path.endsWith(e));
+  try {
+    if (ext && !path.includes('..')) {
+      res.setHeader('Content-Type', types[ext]);
+      return res.end(await readFile(new URL('.' + path, import.meta.url)));
+    }
+  } catch { res.statusCode = 404; return res.end('Not found'); }
   const html = await readFile(new URL('./index.html', import.meta.url));
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.end(html);

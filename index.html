@@ -5,7 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Family Christmas Planner</title>
 <meta name="description" content="Our shared plans and ideas for the Christmas holidays">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎄</text></svg>">
+<link rel="icon" type="image/png" href="/icons/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#c8102e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Christmas">
 <style>
   :root {
     --bg: #fbf7f0;
@@ -37,7 +44,11 @@
     border-bottom: 1px solid var(--line);
   }
   .wrap { max-width: 760px; margin: 0 auto; padding: 0 16px; }
-  .top { display: flex; align-items: center; gap: 12px; padding: 14px 0 10px; }
+  .top { display: flex; align-items: center; gap: 12px; padding: calc(14px + env(safe-area-inset-top)) 0 10px; }
+  .pills { display: flex; gap: 6px; }
+  @media (max-width: 420px) { .top h1 { font-size: 18px; } .pill { padding: 7px 11px; } }
+  .install-steps { margin: 0 0 16px; padding-left: 22px; }
+  .install-steps li { margin-bottom: 10px; }
   .top h1 { font-size: 20px; margin: 0; letter-spacing: -.01em; flex: 1; line-height: 1.2; }
   .top h1 small { display: block; font-size: 13px; font-weight: 500; color: var(--muted); }
   .pill {
@@ -158,7 +169,10 @@
   <div class="wrap">
     <div class="top">
       <h1>🎄 Family Christmas Planner <small id="range">Plans &amp; ideas for every day</small></h1>
-      <button class="pill" id="todayBtn">Today</button>
+      <div class="pills">
+        <button class="pill" id="installBtn" hidden>📲 Install</button>
+        <button class="pill" id="todayBtn">Today</button>
+      </div>
     </div>
     <nav class="strip" id="strip" aria-label="Jump to a day"></nav>
   </div>
@@ -243,6 +257,27 @@
       <button type="submit" class="btn primary" id="sSave">Save</button>
     </div>
   </form>
+</div>
+
+<div class="backdrop" id="installBackdrop" role="dialog" aria-modal="true">
+  <div class="sheet">
+    <h3>Add to your home screen</h3>
+    <div id="installIos">
+      <ol class="install-steps">
+        <li>Open this page in <b>Safari</b>.</li>
+        <li>Tap the <b>Share</b> button (the square with an arrow pointing up).</li>
+        <li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>
+      </ol>
+    </div>
+    <div id="installOther" hidden>
+      <ol class="install-steps">
+        <li>Open the browser menu (<b>⋮</b> at the top right in Chrome).</li>
+        <li>Tap <b>Add to Home screen</b> or <b>Install app</b>.</li>
+      </ol>
+    </div>
+    <p class="hint">It then opens full screen like an app, with the Christmas tree icon.</p>
+    <div class="actions"><button type="button" class="btn primary" id="installDone">Got it</button></div>
+  </div>
 </div>
 
 <script>
@@ -577,6 +612,30 @@
     const t = todayKey();
     jumpTo(days.includes(t) ? t : (t < days[0] ? days[0] : days[days.length - 1]));
   });
+
+  // ---------- Install as an app ----------
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isMobile = isIos || /android/i.test(navigator.userAgent);
+  let installPrompt = null;
+  if (!standalone && isMobile) $('installBtn').hidden = false;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; if (!standalone) $('installBtn').hidden = false; });
+  window.addEventListener('appinstalled', () => { $('installBtn').hidden = true; installPrompt = null; });
+  $('installBtn').addEventListener('click', async () => {
+    if (installPrompt) {
+      installPrompt.prompt();
+      const { outcome } = await installPrompt.userChoice;
+      if (outcome === 'accepted') $('installBtn').hidden = true;
+      installPrompt = null;
+      return;
+    }
+    $('installIos').hidden = !isIos;
+    $('installOther').hidden = isIos;
+    $('installBackdrop').classList.add('open');
+  });
+  $('installDone').addEventListener('click', () => $('installBackdrop').classList.remove('open'));
+  $('installBackdrop').addEventListener('click', (e) => { if (e.target === $('installBackdrop')) $('installBackdrop').classList.remove('open'); });
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('/sw.js').catch(() => {});
 
   // ---------- Start ----------
   render();
