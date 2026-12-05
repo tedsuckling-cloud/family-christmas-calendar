@@ -82,7 +82,7 @@
   .half { border-radius: 12px; padding: 8px 12px 6px; background: #fffaf0; border: 1px solid #f4e7cc; }
   .half.evening { background: #f3f4fa; border-color: #e1e3f0; }
   .halfhead { display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 14px; }
-  .half .add { border: 0; background: #fff; color: var(--green); font-weight: 700; font-size: 15px; border-radius: 999px; width: 32px; height: 32px; box-shadow: var(--shadow); }
+  .halfhead .add { border: 0; background: #fff; color: var(--green); font-weight: 700; font-size: 15px; border-radius: 999px; width: 32px; height: 32px; box-shadow: var(--shadow); }
   .half .item { border-top-color: rgba(0,0,0,.06); }
   .empty { color: var(--muted); font-size: 14px; margin: 4px 0 6px; }
   .section-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin: 12px 0 4px; }
@@ -92,7 +92,7 @@
   .item { display: flex; align-items: flex-start; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); }
   .section-label + .item { border-top: 0; }
   .item .body { flex: 1; min-width: 0; cursor: pointer; }
-  .item .title { font-weight: 600; word-wrap: break-word; }
+  .item .title { font-weight: 600; overflow-wrap: anywhere; word-break: normal; }
   .item .time { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--green); margin-right: 6px; }
   .item .notes { font-size: 14px; color: var(--ink); opacity: .8; white-space: pre-wrap; word-wrap: break-word; margin-top: 2px; }
   .item .by { font-size: 12px; color: var(--muted); margin-top: 2px; }
@@ -143,6 +143,13 @@
   .btn.promote { background: var(--green-soft); color: var(--green); width: 100%; margin-bottom: 10px; }
   .err { color: var(--red); font-size: 14px; min-height: 18px; margin-bottom: 4px; }
   .hint { font-size: 13px; color: var(--muted); margin: -4px 0 14px; }
+  .sugs { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 10px; }
+  @media (min-width: 640px) { .sugs { grid-template-columns: 1fr 1fr; } }
+  .sug { border-radius: 12px; padding: 8px 12px 6px; background: #f6f7f4; border: 1px solid #e6e9e2; min-width: 0; }
+  .sug.place { background: #f2f7f6; border-color: #dcebe8; }
+  .sug .item { border-top-color: rgba(0,0,0,.06); padding: 7px 0; }
+  .sug .title { font-size: 15px; }
+  .mark.person, .mark.place { background: none; width: auto; height: auto; margin-top: 1px; font-size: 13px; }
   footer { text-align: center; color: var(--muted); font-size: 13px; padding: 20px 0 10px; }
 </style>
 </head>
@@ -209,6 +216,35 @@
   </form>
 </div>
 
+<div class="backdrop" id="sugBackdrop" role="dialog" aria-modal="true">
+  <form class="sheet" id="sugForm" autocomplete="off">
+    <h3 id="sugTitle">Suggest</h3>
+    <p class="hint" id="sugHint"></p>
+    <div class="field">
+      <label for="sName" id="sNameLabel">Name</label>
+      <input id="sName" maxlength="120" required>
+    </div>
+    <div class="field">
+      <label for="sDate">Day</label>
+      <select id="sDate"></select>
+    </div>
+    <div class="field">
+      <label for="sNotes">Notes (optional)</label>
+      <textarea id="sNotes" maxlength="600" placeholder="Why, when, any details…"></textarea>
+    </div>
+    <div class="field">
+      <label for="sBy">Your name (optional)</label>
+      <input id="sBy" maxlength="40">
+    </div>
+    <div class="err" id="sErr"></div>
+    <div class="actions">
+      <button type="button" class="btn danger" id="sDel" hidden>Delete</button>
+      <button type="button" class="btn ghost" id="sCancel">Cancel</button>
+      <button type="submit" class="btn primary" id="sSave">Save</button>
+    </div>
+  </form>
+</div>
+
 <script>
 (() => {
   // ---- Settings: change these dates to cover a different period ----
@@ -226,6 +262,11 @@
   const PARTS = { day: '☀️ Day', evening: '🌙 Evening' };
   const EVENING_FROM = '17:00';
   // Older entries without a part go by their time (5pm onwards = evening)
+  const isCal = (i) => i.type === 'plan' || i.type === 'idea';
+  const SUG = {
+    person: { label: '👥 People', icon: '👤', one: 'person', ph: 'e.g. Aunty Jo', hint: 'Someone to invite, catch up with or bring along.' },
+    place: { label: '📍 Places', icon: '📍', one: 'place', ph: 'e.g. Raglan beach', hint: 'Somewhere to go, eat or visit.' },
+  };
   const partOf = (i) => i.part || (i.time && i.time >= EVENING_FROM ? 'evening' : 'day');
 
   const $ = (id) => document.getElementById(id);
@@ -294,7 +335,7 @@
 
     // Strip
     $('strip').innerHTML = days.map((k) => {
-      const list = byDay[k] || [];
+      const list = (byDay[k] || []).filter(isCal);
       const plans = list.filter((i) => i.type === 'plan').length;
       const ideas = list.length - plans;
       const dt = parse(k);
@@ -316,7 +357,7 @@
       const sp = special(k);
       const cls = ['day', k === today && 'today', sp && 'special', k < today && 'past'].filter(Boolean).join(' ');
       const half = (part) => {
-        const mine = list.filter((i) => partOf(i) === part);
+        const mine = list.filter((i) => isCal(i) && partOf(i) === part);
         const plans = mine.filter((i) => i.type === 'plan')
           .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99') || a.created - b.created);
         const ideas = mine.filter((i) => i.type !== 'plan')
@@ -336,20 +377,31 @@
           ${sp ? `<span class="tag">${esc(sp)}</span>` : ''}
         </div>
         <div class="halves">${half('day')}${half('evening')}</div>
+        <div class="sugs">${sugBox(k, 'person')}${sugBox(k, 'place')}</div>
       </section>`;
     }
     $('days').innerHTML = html;
+  }
+
+  function sugBox(k, type) {
+    const list = items.filter((i) => i.date === k && i.type === type)
+      .sort((a, b) => b.votes - a.votes || a.created - b.created);
+    return `<div class="sug ${type}">
+      <div class="halfhead"><span>${SUG[type].label}</span>
+        <button class="add" data-sug="${type}" data-date="${k}" aria-label="Suggest a ${SUG[type].one}">＋</button></div>
+      ${list.length ? list.map(row).join('') : '<div class="empty">No suggestions yet</div>'}
+    </div>`;
   }
 
   function row(it) {
     const isPlan = it.type === 'plan';
     const voted = !!myVotes[it.id];
     return `<div class="item">
-      <span class="mark ${isPlan ? '' : 'idea'}"></span>
+      ${SUG[it.type] ? `<span class="mark ${it.type}">${SUG[it.type].icon}</span>` : `<span class="mark ${isPlan ? '' : 'idea'}"></span>`}
       <div class="body" data-edit="${esc(it.id)}">
         <div class="title">${it.time ? `<span class="time">${esc(fmtTime(it.time))}</span>` : ''}${esc(it.title)}</div>
         ${it.notes ? `<div class="notes">${esc(it.notes)}</div>` : ''}
-        ${it.by ? `<div class="by">${isPlan ? 'Added' : 'Idea'} by ${esc(it.by)}</div>` : ''}
+        ${it.by ? `<div class="by">${isPlan ? 'Added' : SUG[it.type] ? 'Suggested' : 'Idea'} by ${esc(it.by)}</div>` : ''}
       </div>
       ${isPlan ? '' : `<button class="vote ${voted ? 'on' : ''}" data-vote="${esc(it.id)}" aria-label="Thumbs up">👍 ${it.votes || ''}</button>`}
     </div>`;
@@ -453,12 +505,60 @@
     if (el) el.scrollIntoView({ block: 'start' });
   }
 
+  // ---------- People & place suggestions ----------
+  let sugEditing = null;
+  let sugType = 'person';
+  $('sDate').innerHTML = $('fDate').innerHTML;
+  function openSug(type, date, item) {
+    sugEditing = item || null;
+    sugType = item ? item.type : type;
+    const cfg = SUG[sugType];
+    $('sugTitle').textContent = item ? `Edit ${cfg.one}` : `Suggest a ${cfg.one}`;
+    $('sugHint').textContent = cfg.hint;
+    $('sNameLabel').textContent = sugType === 'person' ? 'Who' : 'Where';
+    $('sName').placeholder = cfg.ph;
+    $('sName').value = item?.title || '';
+    $('sDate').value = item?.date || date;
+    $('sNotes').value = item?.notes || '';
+    $('sBy').value = item ? (item.by || '') : store.get('xmascal-name', '');
+    $('sDel').hidden = !item;
+    $('sErr').textContent = '';
+    $('sugBackdrop').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => { if (!item) $('sName').focus(); }, 50);
+  }
+  function closeSug() { $('sugBackdrop').classList.remove('open'); document.body.style.overflow = ''; sugEditing = null; }
+  $('sugForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fields = { type: sugType, title: $('sName').value.trim(), date: $('sDate').value, notes: $('sNotes').value.trim(), by: $('sBy').value.trim() };
+    if (!fields.title) { $('sErr').textContent = sugType === 'person' ? 'Please add a name.' : 'Please add a place.'; return; }
+    if (fields.by) store.set('xmascal-name', fields.by);
+    $('sSave').disabled = true;
+    try {
+      if (sugEditing) await api('POST', { action: 'update', id: sugEditing.id, fields });
+      else await api('POST', { action: 'add', item: fields });
+      closeSug(); lastJson = ''; await load();
+    } catch (err) { $('sErr').textContent = err.message; }
+    finally { $('sSave').disabled = false; }
+  });
+  $('sDel').addEventListener('click', async () => {
+    if (!sugEditing || !confirm(`Delete "${sugEditing.title}"?`)) return;
+    try { await api('POST', { action: 'delete', id: sugEditing.id }); closeSug(); lastJson = ''; await load(); }
+    catch (err) { $('sErr').textContent = err.message; }
+  });
+  $('sCancel').addEventListener('click', closeSug);
+  $('sugBackdrop').addEventListener('click', (e) => { if (e.target === $('sugBackdrop')) closeSug(); });
+
   // ---------- Events ----------
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-add],[data-edit],[data-vote],[data-jump]');
+    const t = e.target.closest('[data-add],[data-sug],[data-edit],[data-vote],[data-jump]');
     if (!t) return;
-    if (t.dataset.add) openForm(t.dataset.add, null, t.dataset.part);
-    else if (t.dataset.edit) openForm(null, items.find((i) => i.id === t.dataset.edit));
+    if (t.dataset.sug) openSug(t.dataset.sug, t.dataset.date);
+    else if (t.dataset.add) openForm(t.dataset.add, null, t.dataset.part);
+    else if (t.dataset.edit) {
+      const it = items.find((i) => i.id === t.dataset.edit);
+      if (it && SUG[it.type]) openSug(null, null, it); else openForm(null, it);
+    }
     else if (t.dataset.vote) vote(t.dataset.vote);
     else if (t.dataset.jump) jumpTo(t.dataset.jump);
   });
@@ -471,7 +571,7 @@
   $('cancelBtn').addEventListener('click', closeForm);
   $('delBtn').addEventListener('click', remove);
   $('backdrop').addEventListener('click', (e) => { if (e.target === $('backdrop')) closeForm(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeForm(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeForm(); closeSug(); } });
   $('fab').addEventListener('click', () => openForm());
   $('todayBtn').addEventListener('click', () => {
     const t = todayKey();
@@ -484,7 +584,7 @@
     const t = todayKey();
     if (days.includes(t) && t !== days[0]) setTimeout(() => jumpTo(t), 50);
   });
-  setInterval(() => { if (!document.hidden && !$('backdrop').classList.contains('open')) load(true); }, POLL_MS);
+  setInterval(() => { if (!document.hidden && !$('backdrop').classList.contains('open') && !$('sugBackdrop').classList.contains('open')) load(true); }, POLL_MS);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) load(true); });
 })();
 </script>
