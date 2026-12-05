@@ -77,8 +77,14 @@
   .dayhead h2 { font-size: 18px; margin: 0; letter-spacing: -.01em; }
   .tag { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--red); color: #fff; white-space: nowrap; }
   .tag.now { background: var(--green); }
-  .dayhead .add { margin-left: auto; border: 0; background: var(--green-soft); color: var(--green); font-weight: 700; font-size: 14px; border-radius: 999px; padding: 6px 12px; }
-  .empty { color: var(--muted); font-size: 14px; margin: 8px 0 2px; }
+  .halves { display: grid; grid-template-columns: 1fr; gap: 10px; margin-top: 10px; }
+  @media (min-width: 640px) { .halves { grid-template-columns: 1fr 1fr; } }
+  .half { border-radius: 12px; padding: 8px 12px 6px; background: #fffaf0; border: 1px solid #f4e7cc; }
+  .half.evening { background: #f3f4fa; border-color: #e1e3f0; }
+  .halfhead { display: flex; align-items: center; justify-content: space-between; font-weight: 700; font-size: 14px; }
+  .half .add { border: 0; background: #fff; color: var(--green); font-weight: 700; font-size: 15px; border-radius: 999px; width: 32px; height: 32px; box-shadow: var(--shadow); }
+  .half .item { border-top-color: rgba(0,0,0,.06); }
+  .empty { color: var(--muted); font-size: 14px; margin: 4px 0 6px; }
   .section-label { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; margin: 12px 0 4px; }
   .section-label.plans { color: var(--green); }
   .section-label.ideas { color: var(--gold); }
@@ -172,9 +178,13 @@
       <label for="fTitle">What</label>
       <input id="fTitle" maxlength="120" placeholder="e.g. Beach day at Raglan" required>
     </div>
+    <div class="seg" id="partSeg" style="margin-bottom:12px">
+      <button type="button" data-part="day">☀️ Day</button>
+      <button type="button" data-part="evening">🌙 Evening</button>
+    </div>
     <div class="row">
       <div class="field">
-        <label for="fDate">Day</label>
+        <label for="fDate">Date</label>
         <select id="fDate"></select>
       </div>
       <div class="field">
@@ -213,6 +223,10 @@
     '01-02': 'Day after New Year',
   };
   const POLL_MS = 10000;
+  const PARTS = { day: '☀️ Day', evening: '🌙 Evening' };
+  const EVENING_FROM = '17:00';
+  // Older entries without a part go by their time (5pm onwards = evening)
+  const partOf = (i) => i.part || (i.time && i.time >= EVENING_FROM ? 'evening' : 'day');
 
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -299,22 +313,29 @@
       const m = parse(k).toLocaleDateString('en-NZ', { month: 'long', year: 'numeric' });
       if (m !== month) { month = m; html += `<div class="month">${esc(m)}</div>`; }
       const list = byDay[k] || [];
-      const plans = list.filter((i) => i.type === 'plan')
-        .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99') || a.created - b.created);
-      const ideas = list.filter((i) => i.type !== 'plan')
-        .sort((a, b) => b.votes - a.votes || a.created - b.created);
       const sp = special(k);
       const cls = ['day', k === today && 'today', sp && 'special', k < today && 'past'].filter(Boolean).join(' ');
+      const half = (part) => {
+        const mine = list.filter((i) => partOf(i) === part);
+        const plans = mine.filter((i) => i.type === 'plan')
+          .sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99') || a.created - b.created);
+        const ideas = mine.filter((i) => i.type !== 'plan')
+          .sort((a, b) => b.votes - a.votes || a.created - b.created);
+        return `<div class="half ${part}">
+          <div class="halfhead"><span>${PARTS[part]}</span>
+            <button class="add" data-add="${k}" data-part="${part}" aria-label="Add to ${part}">＋</button></div>
+          ${!mine.length ? '<div class="empty">Nothing yet</div>' : ''}
+          ${plans.length ? '<div class="section-label plans">Plans</div>' + plans.map(row).join('') : ''}
+          ${ideas.length ? '<div class="section-label ideas">Ideas</div>' + ideas.map(row).join('') : ''}
+        </div>`;
+      };
       html += `<section class="${cls}" id="d-${k}">
         <div class="dayhead">
           <h2>${esc(fmtLong(k))}</h2>
-          ${k === today ? '<span class="tag now">Today</span>' : sp ? `<span class="tag">${esc(sp)}</span>` : ''}
-          <button class="add" data-add="${k}">＋</button>
+          ${k === today ? '<span class="tag now">Today</span>' : ''}
+          ${sp ? `<span class="tag">${esc(sp)}</span>` : ''}
         </div>
-        ${k === today && sp ? `<div class="empty" style="color:var(--red);font-weight:600">${esc(sp)}</div>` : ''}
-        ${!list.length ? '<div class="empty">Nothing yet. Tap ＋ to add an idea.</div>' : ''}
-        ${plans.length ? '<div class="section-label plans">Plans</div>' + plans.map(row).join('') : ''}
-        ${ideas.length ? '<div class="section-label ideas">Ideas</div>' + ideas.map(row).join('') : ''}
+        <div class="halves">${half('day')}${half('evening')}</div>
       </section>`;
     }
     $('days').innerHTML = html;
@@ -341,12 +362,18 @@
     formType = t;
     for (const b of $('seg').children) b.classList.toggle('on', b.dataset.type === t);
     $('typeHint').textContent = t === 'plan'
-      ? 'A plan is happening. It shows at the top of the day, in time order.'
+      ? 'A plan is happening. It shows first, in time order.'
       : 'An idea is a suggestion. Everyone can give it a 👍 and the favourites rise to the top.';
     $('promoteBtn').hidden = !(editing && editing.type !== 'plan');
   }
 
-  function openForm(date, item) {
+  let formPart = 'day';
+  function setPart(p) {
+    formPart = p;
+    for (const b of $('partSeg').children) b.classList.toggle('on', b.dataset.part === p);
+  }
+
+  function openForm(date, item, part) {
     editing = item || null;
     $('formTitle').textContent = item ? 'Edit' : 'Add to the calendar';
     $('fTitle').value = item?.title || '';
@@ -357,6 +384,7 @@
     $('delBtn').hidden = !item;
     $('err').textContent = '';
     setType(item?.type || 'idea');
+    setPart(item ? partOf(item) : (part || 'day'));
     $('backdrop').classList.add('open');
     document.body.style.overflow = 'hidden';
     setTimeout(() => { if (!item) $('fTitle').focus(); }, 50);
@@ -376,6 +404,7 @@
       notes: $('fNotes').value.trim(),
       by: $('fBy').value.trim(),
       type: formType,
+      part: formPart,
     };
     if (!fields.title) { $('err').textContent = 'Please say what it is.'; return; }
     if (fields.by) store.set('xmascal-name', fields.by);
@@ -428,11 +457,14 @@
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-add],[data-edit],[data-vote],[data-jump]');
     if (!t) return;
-    if (t.dataset.add) openForm(t.dataset.add);
+    if (t.dataset.add) openForm(t.dataset.add, null, t.dataset.part);
     else if (t.dataset.edit) openForm(null, items.find((i) => i.id === t.dataset.edit));
     else if (t.dataset.vote) vote(t.dataset.vote);
     else if (t.dataset.jump) jumpTo(t.dataset.jump);
   });
+  $('partSeg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setPart(b.dataset.part); });
+  // Picking a time moves it to Day or Evening automatically
+  $('fTime').addEventListener('change', () => { const t = $('fTime').value; if (t) setPart(t >= EVENING_FROM ? 'evening' : 'day'); });
   $('seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setType(b.dataset.type); });
   $('promoteBtn').addEventListener('click', () => { setType('plan'); save(); });
   $('form').addEventListener('submit', save);

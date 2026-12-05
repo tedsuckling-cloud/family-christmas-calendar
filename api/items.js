@@ -73,6 +73,7 @@ function sanitise(input, existing = {}) {
   const out = { ...existing };
   if ('date' in input) { if (!isDate(input.date)) throw new Error('Bad date'); out.date = input.date; }
   if ('type' in input) out.type = input.type === 'plan' ? 'plan' : 'idea';
+  if ('part' in input) out.part = input.part === 'evening' ? 'evening' : 'day';
   if ('title' in input) out.title = clean(input.title, 120);
   if ('notes' in input) out.notes = clean(input.notes, 600);
   if ('by' in input) out.by = clean(input.by, 40);
