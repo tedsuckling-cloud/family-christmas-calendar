@@ -1,6 +1,6 @@
 # 🎄 Family Christmas Planner
 
-A shared calendar for the Christmas holidays (5 Dec 2026 – 17 Jan 2027).
+A shared calendar for the Christmas holidays (24 Dec 2026 – 2 Jan 2027).
 Each day has **Plans** (things that are happening, in time order) and **Ideas** (suggestions anyone can 👍, with the favourites at the top).
 There are no logins: anyone with the link can add, edit, move, delete or vote.
 
