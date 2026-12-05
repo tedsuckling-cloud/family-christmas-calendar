@@ -92,7 +92,7 @@
   .day.collapsed .halves, .day.collapsed .sugs { display: none; }
   .day.collapsed { padding-bottom: 12px; }
   .summary { font-size: 13px; color: var(--muted); margin-top: 6px; }
-  .toolbar { display: flex; justify-content: flex-end; margin: 6px 0 -14px; }
+  .toolbar { display: flex; justify-content: flex-end; margin: 0 0 6px; }
   .linkbtn { border: 0; background: none; color: var(--green); font-weight: 600; font-size: 14px; padding: 6px 2px; }
   .dayhead h2 { font-size: 18px; margin: 0; letter-spacing: -.01em; }
   .tag { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--red); color: #fff; white-space: nowrap; }
@@ -192,6 +192,18 @@
   .going.home { color: var(--muted); }
   .gotag { font-size: 11px; font-weight: 700; color: #fff; background: var(--green); border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: 2px; }
   .area { font-size: 12px; color: var(--muted); }
+  .drive { display: block; margin-top: 5px; font-size: 13px; font-weight: 600; color: var(--green); text-decoration: none; }
+  .drive span { color: var(--muted); font-weight: 500; }
+  .rainwarn { margin-top: 6px; font-size: 13px; background: #eef4fb; border: 1px solid #d5e3f3; color: #1d4f86; border-radius: 10px; padding: 7px 10px; }
+  .shop .body-wrap { margin-top: 10px; }
+  .shopitem { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .shopitem input { width: 20px; height: 20px; accent-color: var(--green); margin: 0; flex: 0 0 auto; }
+  .shopitem .st { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .shopitem .st small { display: block; color: var(--muted); font-size: 12px; }
+  .shopitem.done .st { text-decoration: line-through; color: var(--muted); }
+  .shopitem .x { border: 0; background: none; color: var(--muted); font-size: 20px; line-height: 1; padding: 0 4px; }
+  .shop.collapsed .body-wrap { display: none; }
+  .tag.count { background: var(--green); }
   footer { text-align: center; color: var(--muted); font-size: 13px; padding: 20px 0 10px; }
 </style>
 </head>
@@ -212,6 +224,20 @@
 <main class="wrap">
   <div class="status" id="status">Loading…</div>
   <div class="toolbar"><button class="linkbtn" id="toggleAll">Collapse all</button></div>
+  <section class="day shop" id="shop">
+    <div class="dayhead" id="shopHead" role="button">
+      <div class="dh"><h2>🛒 Shopping &amp; bring list</h2><span class="tag count" id="shopCount" hidden></span></div>
+      <span class="chev" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></span>
+    </div>
+    <div class="body-wrap">
+      <div class="addrow" style="display:flex;gap:6px">
+        <input id="shopNew" maxlength="120" placeholder="Add something (e.g. sunscreen, ham, chilly bin)" style="flex:1">
+        <button type="button" class="btn primary" id="shopAdd" style="flex:0 0 auto;padding:10px 16px">Add</button>
+      </div>
+      <div id="shopList"></div>
+      <div class="toolbar" style="margin:6px 0 0"><button class="linkbtn" id="shopClear" hidden>Clear ticked items</button></div>
+    </div>
+  </section>
   <div id="days"></div>
   <footer>Anyone with the link can add, edit or vote. Updates every few seconds.</footer>
 </main>
@@ -466,6 +492,8 @@
     $('days').innerHTML = html;
     $('toggleAll').textContent = collapsed.length === days.length ? 'Expand all' : 'Collapse all';
     ensureWx([HOME, ...items.filter((i) => i.type === 'place' && i.lat != null)]);
+    ensureDrive(items.filter((i) => i.type === 'place' && i.lat != null));
+    renderShop();
   }
 
   function summaryText(list) {
@@ -486,7 +514,7 @@
   function goingHtml(k) {
     const going = items.filter((i) => i.date === k && i.type === 'place' && i.chosen);
     if (!going.length) return `<div class="going home">🏠 ${esc(HOME.name)} ${wxCell(HOME.lat, HOME.lon, k)}</div>`;
-    return going.map((g) => `<div class="going">✅ Going to <b>${esc(g.title)}</b> ${g.lat != null ? wxCell(g.lat, g.lon, k) : ''}</div>`).join('');
+    return going.map((g) => `<div class="going">✅ Going to <b>${esc(g.title)}</b> ${g.lat != null ? wxCell(g.lat, g.lon, k) : ''}</div>${g.lat != null ? rainHtml(g, k) : ''}`).join('');
   }
 
   function sugBox(k, type) {
@@ -508,6 +536,7 @@
         <div class="title">${it.time ? `<span class="time">${esc(fmtTime(it.time))}</span>` : ''}${esc(it.title)}${it.chosen ? '<span class="gotag">Going</span>' : ''}</div>
         ${it.type === 'place' && it.area ? `<div class="area">${esc(it.area)}</div>` : ''}
         ${it.type === 'place' && it.lat != null ? `<div class="wxline">${wxCell(it.lat, it.lon, it.date) || ((wx[wxKey(it.lat, it.lon)] || {}).failed ? '' : '<span class="wx later">Loading weather…</span>')}</div>` : ''}
+        ${it.type === 'place' && it.lat != null ? driveHtml(it) : ''}
         ${it.notes ? `<div class="notes">${esc(it.notes)}</div>` : ''}
         ${it.by ? `<div class="by">${isPlan ? 'Added' : SUG[it.type] ? 'Suggested' : 'Idea'} by ${esc(it.by)}</div>` : ''}
       </div>
@@ -808,8 +837,124 @@
     }
   }
 
+  // ---------- Drive times (OpenStreetMap routing, with a straight-line estimate as backup) ----------
+  const drive = store.get('xmascal-drive', {});
+  const driveBusy = new Set();
+  let driveFailedAt = 0;
+  const kmBetween = (a, b) => {
+    const R = 6371, r = Math.PI / 180;
+    const dLat = (b.lat - a.lat) * r, dLon = (b.lon - a.lon) * r;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  };
+  const fmtDur = (sec) => {
+    const m = Math.max(5, Math.round(sec / 300) * 5);
+    if (m < 60) return `${m} min`;
+    const h = Math.floor(m / 60), mm = m % 60;
+    return mm ? `${h} hr ${String(mm).padStart(2, '0')}` : `${h} hr`;
+  };
+  function driveHtml(it) {
+    const km = kmBetween(HOME, it);
+    if (km < 4) return '';
+    const d = drive[wxKey(it.lat, it.lon)];
+    const sec = d ? d.s : (km * 1.35) / 70 * 3600;
+    const dist = d ? Math.round(d.m / 1000) : Math.round(km * 1.35);
+    const url = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(HOME.name + ', New Zealand')}&destination=${it.lat},${it.lon}&travelmode=driving`;
+    return `<a class="drive" href="${url}" target="_blank" rel="noopener">🚗 ${d ? '' : '~'}${fmtDur(sec)} <span>· ${dist} km from ${esc(HOME.name)} · Directions ›</span></a>`;
+  }
+  async function ensureDrive(places) {
+    if (Date.now() - driveFailedAt < 10 * 60 * 1000) return;
+    const need = [];
+    for (const p of places) {
+      const k = wxKey(p.lat, p.lon);
+      if (drive[k] || driveBusy.has(k) || need.some((n) => n.k === k) || kmBetween(HOME, p) < 4) continue;
+      need.push({ k, lat: Number(p.lat), lon: Number(p.lon) });
+    }
+    if (!need.length) return;
+    const batch = need.slice(0, 50);
+    batch.forEach((b) => driveBusy.add(b.k));
+    try {
+      const coords = [HOME, ...batch].map((c) => `${c.lon},${c.lat}`).join(';');
+      const r = await fetch(`https://router.project-osrm.org/table/v1/driving/${coords}?sources=0&annotations=duration,distance`);
+      const data = await r.json();
+      if (data.code !== 'Ok') throw new Error('route');
+      batch.forEach((b, i) => {
+        const s = data.durations[0][i + 1], m = data.distances ? data.distances[0][i + 1] : null;
+        if (s != null) drive[b.k] = { s, m: m != null ? m : kmBetween(HOME, b) * 1350 };
+      });
+      store.set('xmascal-drive', drive);
+      render();
+    } catch { driveFailedAt = Date.now(); }
+    finally { batch.forEach((b) => driveBusy.delete(b.k)); }
+  }
+
+  // ---------- Rain warning for where you're going ----------
+  const RAINY = [51, 53, 55, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99];
+  function rainHtml(g, k) {
+    const all = (wx[wxKey(g.lat, g.lon)] || {}).days || {};
+    const day = all[k];
+    if (!day || !((day.p != null && day.p >= 60) || (RAINY.includes(day.c) && (day.p == null || day.p >= 40)))) return '';
+    const i = days.indexOf(k);
+    let best = null;
+    for (let j = Math.max(0, i - 3); j <= Math.min(days.length - 1, i + 3); j++) {
+      const d = all[days[j]];
+      if (j === i || !d || d.p == null || days[j] < todayKey()) continue;
+      if (!best || d.p < best.p) best = { k: days[j], p: d.p };
+    }
+    const tip = best && day.p != null && best.p <= day.p - 20 ? ` Better nearby: <b>${esc(fmtShort(best.k))}</b> (💧${best.p}%).` : '';
+    return `<div class="rainwarn">☔ ${day.p != null ? day.p + '% chance of rain' : 'Rain forecast'} in ${esc(g.title)}.${tip}</div>`;
+  }
+
+  // ---------- Shopping & bring list ----------
+  let shopOpen = store.get('xmascal-shop-open', true);
+  function renderShop() {
+    const list = items.filter((i) => i.type === 'shop')
+      .sort((a, b) => (a.checked ? 1 : 0) - (b.checked ? 1 : 0) || a.created - b.created);
+    const left = list.filter((i) => !i.checked).length;
+    $('shop').classList.toggle('collapsed', !shopOpen);
+    $('shopCount').hidden = !left;
+    $('shopCount').textContent = `${left} to get`;
+    $('shopList').innerHTML = list.length ? list.map((i) => `<div class="shopitem ${i.checked ? 'done' : ''}">
+        <input type="checkbox" data-shopcheck="${esc(i.id)}" ${i.checked ? 'checked' : ''} aria-label="Got ${esc(i.title)}">
+        <span class="st">${esc(i.title)}${i.by ? `<small>Added by ${esc(i.by)}</small>` : ''}</span>
+        <button type="button" class="x" data-shopdel="${esc(i.id)}" aria-label="Remove ${esc(i.title)}">×</button>
+      </div>`).join('') : '<div class="empty" style="margin-top:10px">Nothing on the list yet.</div>';
+    $('shopClear').hidden = !list.some((i) => i.checked);
+  }
+  async function shopAdd() {
+    const title = $('shopNew').value.trim();
+    if (!title) return;
+    $('shopNew').value = '';
+    try { await api('POST', { action: 'add', item: { type: 'shop', title, date: '', by: store.get('xmascal-name', '') } }); lastJson = ''; await load(); }
+    catch (err) { setStatus(err.message, true); }
+    $('shopNew').focus();
+  }
+  $('shopAdd').addEventListener('click', shopAdd);
+  $('shopNew').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); shopAdd(); } });
+  $('shopHead').addEventListener('click', () => { shopOpen = !shopOpen; store.set('xmascal-shop-open', shopOpen); renderShop(); });
+  $('shopList').addEventListener('change', async (e) => {
+    const id = e.target.dataset.shopcheck; if (!id) return;
+    const it = items.find((i) => i.id === id); if (!it) return;
+    it.checked = e.target.checked; renderShop();
+    try { await api('POST', { action: 'update', id, fields: { checked: it.checked } }); lastJson = ''; await load(true); }
+    catch (err) { setStatus(err.message, true); }
+  });
+  $('shopList').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-shopdel]'); if (!b) return;
+    items = items.filter((i) => i.id !== b.dataset.shopdel); renderShop();
+    try { await api('POST', { action: 'delete', id: b.dataset.shopdel }); lastJson = ''; await load(true); }
+    catch (err) { setStatus(err.message, true); }
+  });
+  $('shopClear').addEventListener('click', async () => {
+    const done = items.filter((i) => i.type === 'shop' && i.checked);
+    if (!done.length || !confirm(`Clear ${done.length} ticked item${done.length > 1 ? 's' : ''}?`)) return;
+    for (const d of done) { try { await api('POST', { action: 'delete', id: d.id }); } catch {} }
+    lastJson = ''; await load();
+  });
+
   // ---------- Events ----------
   document.addEventListener('click', (e) => {
+    if (e.target.closest('a')) return;
     const t = e.target.closest('[data-add],[data-sug],[data-edit],[data-vote],[data-jump],[data-toggle]');
     if (!t) return;
     if (t.dataset.toggle) toggleDay(t.dataset.toggle);

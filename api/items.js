@@ -72,7 +72,7 @@ const isTime = (t) => t === '' || /^\d{2}:\d{2}$/.test(t);
 function sanitise(input, existing = {}) {
   const out = { ...existing };
   if ('date' in input) { if (input.date && !isDate(input.date)) throw new Error('Bad date'); out.date = input.date || ''; }
-  if ('type' in input) out.type = ['plan', 'idea', 'person', 'place'].includes(input.type) ? input.type : 'idea';
+  if ('type' in input) out.type = ['plan', 'idea', 'person', 'place', 'shop'].includes(input.type) ? input.type : 'idea';
   if ('part' in input) out.part = input.part === 'evening' ? 'evening' : 'day';
   if ('title' in input) out.title = clean(input.title, 120);
   if ('notes' in input) out.notes = clean(input.notes, 600);
@@ -85,6 +85,7 @@ function sanitise(input, existing = {}) {
   }
   if ('area' in input) out.area = clean(input.area, 60);
   if ('chosen' in input) out.chosen = !!input.chosen;
+  if ('checked' in input) out.checked = !!input.checked;
   if ('time' in input) { const t = clean(input.time, 5); if (!isTime(t)) throw new Error('Bad time'); out.time = t; }
   if (!out.title) throw new Error('Please add a title');
   // Calendar entries need a day; people and place suggestions don't
