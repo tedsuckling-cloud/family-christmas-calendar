@@ -84,7 +84,16 @@
   .day.today { border-color: var(--green); box-shadow: 0 0 0 2px var(--green-soft), var(--shadow); }
   .day.special { background: linear-gradient(180deg, var(--red-soft), #fff 60px); }
   .day.past { opacity: .6; }
-  .dayhead { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
+  .dayhead { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; user-select: none; -webkit-tap-highlight-color: transparent; }
+  .dayhead .dh { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; flex: 1; min-width: 0; }
+  .chev svg { width: 16px; height: 16px; }
+  .chev { margin-left: auto; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); color: var(--muted); font-size: 14px; transition: transform .2s; flex: 0 0 auto; }
+  .day.collapsed .chev { transform: rotate(-90deg); }
+  .day.collapsed .halves, .day.collapsed .sugs { display: none; }
+  .day.collapsed { padding-bottom: 12px; }
+  .summary { font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .toolbar { display: flex; justify-content: flex-end; margin: 6px 0 -14px; }
+  .linkbtn { border: 0; background: none; color: var(--green); font-weight: 600; font-size: 14px; padding: 6px 2px; }
   .dayhead h2 { font-size: 18px; margin: 0; letter-spacing: -.01em; }
   .tag { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--red); color: #fff; white-space: nowrap; }
   .tag.now { background: var(--green); }
@@ -202,6 +211,7 @@
 
 <main class="wrap">
   <div class="status" id="status">Loading…</div>
+  <div class="toolbar"><button class="linkbtn" id="toggleAll">Collapse all</button></div>
   <div id="days"></div>
   <footer>Anyone with the link can add, edit or vote. Updates every few seconds.</footer>
 </main>
@@ -361,6 +371,7 @@
   $('range').textContent = `${fmtShort(START)} – ${fmtShort(END)}`;
 
   let items = [];
+  let collapsed = store.get('xmascal-collapsed', []);   // remembered per phone
   let myVotes = store.get('xmascal-votes', {});
   let editing = null;   // item being edited, or null for new
   let formType = 'idea';
@@ -436,19 +447,40 @@
           ${ideas.length ? '<div class="section-label ideas">Ideas</div>' + ideas.map(row).join('') : ''}
         </div>`;
       };
-      html += `<section class="${cls}" id="d-${k}">
-        <div class="dayhead">
-          <h2>${esc(fmtLong(k))}</h2>
-          ${k === today ? '<span class="tag now">Today</span>' : ''}
-          ${sp ? `<span class="tag">${esc(sp)}</span>` : ''}
+      const isCollapsed = collapsed.includes(k);
+      html += `<section class="${cls}${isCollapsed ? ' collapsed' : ''}" id="d-${k}">
+        <div class="dayhead" data-toggle="${k}" role="button" aria-expanded="${!isCollapsed}">
+          <div class="dh">
+            <h2>${esc(fmtLong(k))}</h2>
+            ${k === today ? '<span class="tag now">Today</span>' : ''}
+            ${sp ? `<span class="tag">${esc(sp)}</span>` : ''}
+          </div>
+          <span class="chev" aria-hidden="true"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg></span>
         </div>
         ${goingHtml(k)}
+        ${isCollapsed ? `<div class="summary">${summaryText(list)}</div>` : ''}
         <div class="halves">${half('day')}${half('evening')}</div>
         <div class="sugs">${sugBox(k, 'person')}${sugBox(k, 'place')}</div>
       </section>`;
     }
     $('days').innerHTML = html;
+    $('toggleAll').textContent = collapsed.length === days.length ? 'Expand all' : 'Collapse all';
     ensureWx([HOME, ...items.filter((i) => i.type === 'place' && i.lat != null)]);
+  }
+
+  function summaryText(list) {
+    const n = (t) => list.filter((i) => i.type === t).length;
+    const bits = [[n('plan'), 'plan'], [n('idea'), 'idea'], [n('person'), 'person suggested', 'people suggested'], [n('place'), 'place', 'places']]
+      .filter(([c]) => c).map(([c, one, many]) => `${c} ${c === 1 ? one : (many || one + 's')}`);
+    return bits.length ? bits.join(' · ') : 'Nothing added yet';
+  }
+
+  function toggleDay(k, open) {
+    const isOpen = !collapsed.includes(k);
+    const want = open === undefined ? !isOpen : open;
+    collapsed = want ? collapsed.filter((d) => d !== k) : [...collapsed, k];
+    store.set('xmascal-collapsed', collapsed);
+    render();
   }
 
   function goingHtml(k) {
@@ -577,6 +609,7 @@
   }
 
   function jumpTo(k) {
+    if (collapsed.includes(k)) toggleDay(k, true);
     const el = document.getElementById('d-' + k);
     if (el) el.scrollIntoView({ block: 'start' });
   }
@@ -777,9 +810,10 @@
 
   // ---------- Events ----------
   document.addEventListener('click', (e) => {
-    const t = e.target.closest('[data-add],[data-sug],[data-edit],[data-vote],[data-jump]');
+    const t = e.target.closest('[data-add],[data-sug],[data-edit],[data-vote],[data-jump],[data-toggle]');
     if (!t) return;
-    if (t.dataset.sug) openSug(t.dataset.sug, t.dataset.date);
+    if (t.dataset.toggle) toggleDay(t.dataset.toggle);
+    else if (t.dataset.sug) openSug(t.dataset.sug, t.dataset.date);
     else if (t.dataset.add) openForm(t.dataset.add, null, t.dataset.part);
     else if (t.dataset.edit) {
       const it = items.find((i) => i.id === t.dataset.edit);
@@ -799,6 +833,11 @@
   $('backdrop').addEventListener('click', (e) => { if (e.target === $('backdrop')) closeForm(); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closeForm(); closeSug(); } });
   $('fab').addEventListener('click', () => openForm());
+  $('toggleAll').addEventListener('click', () => {
+    collapsed = collapsed.length === days.length ? [] : [...days];
+    store.set('xmascal-collapsed', collapsed);
+    render();
+  });
   $('todayBtn').addEventListener('click', () => {
     const t = todayKey();
     jumpTo(days.includes(t) ? t : (t < days[0] ? days[0] : days[days.length - 1]));
