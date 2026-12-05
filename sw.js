@@ -1,7 +1,7 @@
 // Lets the planner install as a home-screen app and open even with a patchy connection.
 // The shared data (/api) always comes live from the server and is never cached.
-const CACHE = 'xmascal-v1';
-const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'];
+const CACHE = 'xmascal-v2';
+const SHELL = ['/', '/places.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

@@ -161,6 +161,28 @@
   .sug .item { border-top-color: rgba(0,0,0,.06); padding: 7px 0; }
   .sug .title { font-size: 15px; }
   .mark.person, .mark.place { background: none; width: auto; height: auto; margin-top: 1px; font-size: 13px; }
+  .ac { position: relative; }
+  .aclist {
+    position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5; background: #fff;
+    border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(31,42,36,.14);
+    max-height: 290px; overflow-y: auto; display: none;
+  }
+  .aclist.open { display: block; }
+  .acgroup { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 10px 12px 4px; position: sticky; top: 0; background: #fff; }
+  .acopt { display: flex; justify-content: space-between; gap: 8px; width: 100%; text-align: left; border: 0; background: none; padding: 9px 12px; font-size: 15px; color: var(--ink); }
+  .acopt:hover, .acopt:focus { background: var(--green-soft); outline: none; }
+  .acopt small { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .acnote { padding: 10px 12px; font-size: 13px; color: var(--muted); }
+  .picked { font-size: 13px; color: var(--green); margin-top: 6px; min-height: 18px; }
+  .check { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--green-soft); margin-bottom: 12px; font-weight: 600; color: var(--green); cursor: pointer; }
+  .check input { width: 20px; height: 20px; accent-color: var(--green); margin: 0; }
+  .wx { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+  .wx.later { font-weight: 500; color: var(--muted); }
+  .wxline { margin-top: 4px; }
+  .going { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; font-size: 14px; }
+  .going.home { color: var(--muted); }
+  .gotag { font-size: 11px; font-weight: 700; color: #fff; background: var(--green); border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: 2px; }
+  .area { font-size: 12px; color: var(--muted); }
   footer { text-align: center; color: var(--muted); font-size: 13px; padding: 20px 0 10px; }
 </style>
 </head>
@@ -236,8 +258,13 @@
     <p class="hint" id="sugHint"></p>
     <div class="field">
       <label for="sName" id="sNameLabel">Name</label>
-      <input id="sName" maxlength="120" required>
+      <div class="ac">
+        <input id="sName" maxlength="120" required autocomplete="off">
+        <div class="aclist" id="acList" role="listbox"></div>
+      </div>
+      <div class="picked" id="sPicked"></div>
     </div>
+    <label class="check" id="sChosenWrap"><input type="checkbox" id="sChosen"> ✅ We're going here (shows its weather on the day)</label>
     <div class="field">
       <label for="sDate">Day</label>
       <select id="sDate"></select>
@@ -280,6 +307,7 @@
   </div>
 </div>
 
+<script src="/places.js"></script>
 <script>
 (() => {
   // ---- Settings: change these dates to cover a different period ----
@@ -297,6 +325,9 @@
   const PARTS = { day: '☀️ Day', evening: '🌙 Evening' };
   const EVENING_FROM = '17:00';
   // Older entries without a part go by their time (5pm onwards = evening)
+  const HOME = { name: 'Hamilton', lat: -37.787, lon: 175.279 };   // whose weather shows on days with no place chosen
+  const PLACES = (window.NZ_PLACES || []).map(([name, area, lat, lon]) => ({ name, area, lat, lon }));
+  const NORTH_ISLAND = /Northland|Auckland|Waikato|Bay of Plenty|Gisborne|Hawke|Taranaki|Manawat|Wellington/i;
   const isCal = (i) => i.type === 'plan' || i.type === 'idea';
   const SUG = {
     person: { label: '👥 People', icon: '👤', one: 'person', ph: 'e.g. Aunty Jo', hint: 'Someone to invite, catch up with or bring along.' },
@@ -411,16 +442,24 @@
           ${k === today ? '<span class="tag now">Today</span>' : ''}
           ${sp ? `<span class="tag">${esc(sp)}</span>` : ''}
         </div>
+        ${goingHtml(k)}
         <div class="halves">${half('day')}${half('evening')}</div>
         <div class="sugs">${sugBox(k, 'person')}${sugBox(k, 'place')}</div>
       </section>`;
     }
     $('days').innerHTML = html;
+    ensureWx([HOME, ...items.filter((i) => i.type === 'place' && i.lat != null)]);
+  }
+
+  function goingHtml(k) {
+    const going = items.filter((i) => i.date === k && i.type === 'place' && i.chosen);
+    if (!going.length) return `<div class="going home">🏠 ${esc(HOME.name)} ${wxCell(HOME.lat, HOME.lon, k)}</div>`;
+    return going.map((g) => `<div class="going">✅ Going to <b>${esc(g.title)}</b> ${g.lat != null ? wxCell(g.lat, g.lon, k) : ''}</div>`).join('');
   }
 
   function sugBox(k, type) {
     const list = items.filter((i) => i.date === k && i.type === type)
-      .sort((a, b) => b.votes - a.votes || a.created - b.created);
+      .sort((a, b) => (b.chosen ? 1 : 0) - (a.chosen ? 1 : 0) || b.votes - a.votes || a.created - b.created);
     return `<div class="sug ${type}">
       <div class="halfhead"><span>${SUG[type].label}</span>
         <button class="add" data-sug="${type}" data-date="${k}" aria-label="Suggest a ${SUG[type].one}">＋</button></div>
@@ -434,7 +473,9 @@
     return `<div class="item">
       ${SUG[it.type] ? `<span class="mark ${it.type}">${SUG[it.type].icon}</span>` : `<span class="mark ${isPlan ? '' : 'idea'}"></span>`}
       <div class="body" data-edit="${esc(it.id)}">
-        <div class="title">${it.time ? `<span class="time">${esc(fmtTime(it.time))}</span>` : ''}${esc(it.title)}</div>
+        <div class="title">${it.time ? `<span class="time">${esc(fmtTime(it.time))}</span>` : ''}${esc(it.title)}${it.chosen ? '<span class="gotag">Going</span>' : ''}</div>
+        ${it.type === 'place' && it.area ? `<div class="area">${esc(it.area)}</div>` : ''}
+        ${it.type === 'place' && it.lat != null ? `<div class="wxline">${wxCell(it.lat, it.lon, it.date) || ((wx[wxKey(it.lat, it.lon)] || {}).failed ? '' : '<span class="wx later">Loading weather…</span>')}</div>` : ''}
         ${it.notes ? `<div class="notes">${esc(it.notes)}</div>` : ''}
         ${it.by ? `<div class="by">${isPlan ? 'Added' : SUG[it.type] ? 'Suggested' : 'Idea'} by ${esc(it.by)}</div>` : ''}
       </div>
@@ -553,6 +594,12 @@
     $('sNameLabel').textContent = sugType === 'person' ? 'Who' : 'Where';
     $('sName').placeholder = cfg.ph;
     $('sName').value = item?.title || '';
+    picked = item && item.lat != null ? { lat: item.lat, lon: item.lon, area: item.area || '' } : null;
+    $('sChosen').checked = !!item?.chosen;
+    $('sChosenWrap').hidden = sugType !== 'place';
+    $('sName').placeholder = sugType === 'place' ? 'Start typing, or pick from the list' : cfg.ph;
+    showPicked();
+    $('acList').classList.remove('open');
     $('sDate').value = item?.date || date;
     $('sNotes').value = item?.notes || '';
     $('sBy').value = item ? (item.by || '') : store.get('xmascal-name', '');
@@ -566,6 +613,13 @@
   $('sugForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const fields = { type: sugType, title: $('sName').value.trim(), date: $('sDate').value, notes: $('sNotes').value.trim(), by: $('sBy').value.trim() };
+    if (sugType === 'place') {
+      if (!picked) {
+        const m = PLACES.find((p) => p.name.toLowerCase() === fields.title.toLowerCase());
+        if (m) { picked = { lat: m.lat, lon: m.lon, area: m.area }; fields.title = m.name; }
+      }
+      Object.assign(fields, { lat: picked ? picked.lat : null, lon: picked ? picked.lon : null, area: picked ? picked.area : '', chosen: $('sChosen').checked });
+    }
     if (!fields.title) { $('sErr').textContent = sugType === 'person' ? 'Please add a name.' : 'Please add a place.'; return; }
     if (fields.by) store.set('xmascal-name', fields.by);
     $('sSave').disabled = true;
@@ -583,6 +637,143 @@
   });
   $('sCancel').addEventListener('click', closeSug);
   $('sugBackdrop').addEventListener('click', (e) => { if (e.target === $('sugBackdrop')) closeSug(); });
+
+  // ---------- Place search (built-in list + any North Island town) ----------
+  let picked = null;
+  let remote = { q: '', list: [], loading: false };
+  let acTimer = null;
+  const norm = (x) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+  function showPicked() {
+    $('sPicked').textContent = sugType === 'place'
+      ? (picked ? `📍 ${picked.area || 'Location set'}: weather will show` : ($('sName').value.trim() ? 'Pick from the list to get the weather' : ''))
+      : '';
+  }
+
+  function acRender() {
+    if (sugType !== 'place') return;
+    const q = norm($('sName').value.trim());
+    let html = '';
+    if (!q) {
+      let area = '';
+      for (const p of PLACES) {
+        if (p.area !== area) { area = p.area; html += `<div class="acgroup">${esc(area)}</div>`; }
+        html += optHtml(p, false);
+      }
+    } else {
+      const local = PLACES.filter((p) => norm(p.name).includes(q) || norm(p.area).includes(q))
+        .sort((a, b) => (norm(b.name).startsWith(q) ? 1 : 0) - (norm(a.name).startsWith(q) ? 1 : 0))
+        .slice(0, 30);
+      html += local.map((p) => optHtml(p, true)).join('');
+      const extra = remote.q === q ? remote.list.filter((r) => !local.some((l) => norm(l.name) === norm(r.name))) : [];
+      if (extra.length) html += `<div class="acgroup">Other North Island places</div>` + extra.map((p) => optHtml(p, true)).join('');
+      if (remote.loading) html += '<div class="acnote">Searching more places…</div>';
+      else if (!local.length && !extra.length && q.length >= 3) html += '<div class="acnote">No North Island match. You can still save it, just without weather.</div>';
+    }
+    $('acList').innerHTML = html;
+    $('acList').classList.toggle('open', !!html);
+  }
+  function optHtml(p, showArea) {
+    return `<button type="button" class="acopt" data-name="${esc(p.name)}" data-area="${esc(p.area)}" data-lat="${p.lat}" data-lon="${p.lon}">
+      <span>${esc(p.name)}</span>${showArea ? `<small>${esc(p.area)}</small>` : ''}</button>`;
+  }
+  async function searchRemote(q) {
+    remote = { q, list: [], loading: true }; acRender();
+    try {
+      const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=15&language=en&format=json&countryCode=NZ`);
+      const data = await r.json();
+      const list = (data.results || []).filter((x) => NORTH_ISLAND.test(x.admin1 || ''))
+        .map((x) => ({ name: x.name, area: (x.admin2 || x.admin1 || '').replace(/ (District|Region|City)$/, ''), lat: x.latitude, lon: x.longitude }));
+      if (remote.q === q) remote = { q, list, loading: false };
+    } catch { if (remote.q === q) remote = { q, list: [], loading: false }; }
+    acRender();
+  }
+
+  $('sName').addEventListener('input', () => {
+    picked = null; showPicked(); acRender();
+    clearTimeout(acTimer);
+    const q = norm($('sName').value.trim());
+    if (sugType === 'place' && q.length >= 3 && remote.q !== q) acTimer = setTimeout(() => searchRemote(q), 350);
+  });
+  $('sName').addEventListener('focus', acRender);
+  $('sName').addEventListener('blur', () => setTimeout(() => $('acList').classList.remove('open'), 150));
+  $('acList').addEventListener('pointerdown', (e) => e.preventDefault());
+  $('acList').addEventListener('click', (e) => {
+    const b = e.target.closest('.acopt'); if (!b) return;
+    $('sName').value = b.dataset.name;
+    picked = { lat: Number(b.dataset.lat), lon: Number(b.dataset.lon), area: b.dataset.area };
+    $('acList').classList.remove('open');
+    showPicked();
+  });
+
+  // ---------- Weather (Open-Meteo, free, no key) ----------
+  const WX_FRESH = 45 * 60 * 1000;
+  const wx = store.get('xmascal-wx', {});
+  const wxBusy = new Set();
+  let wxRenderTimer = null;
+  const wxKey = (lat, lon) => `${Number(lat).toFixed(2)},${Number(lon).toFixed(2)}`;
+  const WX_CODES = [
+    [[0], '☀️', 'Clear'], [[1], '🌤️', 'Mostly sunny'], [[2], '⛅', 'Partly cloudy'], [[3], '☁️', 'Cloudy'],
+    [[45, 48], '🌫️', 'Fog'], [[51, 53, 55, 56, 57], '🌦️', 'Drizzle'], [[61, 63, 65, 66, 67], '🌧️', 'Rain'],
+    [[80, 81, 82], '🌦️', 'Showers'], [[71, 73, 75, 77, 85, 86], '🌨️', 'Snow'], [[95, 96, 99], '⛈️', 'Thunderstorms'],
+  ];
+  const wxLook = (c) => WX_CODES.find(([codes]) => codes.includes(c)) || [[], '🌡️', ''];
+
+  function wxCell(lat, lon, date) {
+    const d = wx[wxKey(lat, lon)];
+    const day = d && d.days && d.days[date];
+    if (day) {
+      const [, icon, label] = wxLook(day.c);
+      return `<span class="wx" title="${esc(label)}">${icon} ${Math.round(day.max)}°/${Math.round(day.min)}°${day.p != null ? ` · 💧${day.p}%` : ''}</span>`;
+    }
+    const from = parse(date); from.setDate(from.getDate() - 15);
+    if (key(from) > todayKey()) return `<span class="wx later">🔮 Forecast from ${esc(fmtShort(key(from)))}</span>`;
+    return '';
+  }
+
+  async function ensureWx(locs) {
+    const now = Date.now();
+    const need = [];
+    for (const l of locs) {
+      const k = wxKey(l.lat, l.lon);
+      const d = wx[k];
+      if (wxBusy.has(k) || need.some((n) => n.k === k)) continue;
+      if (d && now - d.t < (d.failed ? 5 * 60 * 1000 : WX_FRESH)) continue;
+      need.push({ k, lat: Number(l.lat), lon: Number(l.lon) });
+    }
+    for (let i = 0; i < need.length; i += 40) {
+      const batch = need.slice(i, i + 40);
+      batch.forEach((b) => wxBusy.add(b.k));
+      try {
+        const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + batch.map((b) => b.lat).join(',')
+          + '&longitude=' + batch.map((b) => b.lon).join(',')
+          + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Pacific%2FAuckland&forecast_days=16';
+        const r = await fetch(url);
+        if (!r.ok) throw new Error('weather');
+        let data = await r.json();
+        if (!Array.isArray(data)) data = [data];
+        batch.forEach((b, idx) => {
+          const dly = data[idx] && data[idx].daily;
+          if (!dly) { wx[b.k] = { t: Date.now(), failed: true, days: (wx[b.k] || {}).days || {} }; return; }
+          const days = {};
+          dly.time.forEach((t, j) => {
+            days[t] = { c: dly.weather_code[j], max: dly.temperature_2m_max[j], min: dly.temperature_2m_min[j],
+              p: dly.precipitation_probability_max ? dly.precipitation_probability_max[j] : null };
+          });
+          wx[b.k] = { t: Date.now(), days };
+        });
+      } catch {
+        batch.forEach((b) => { wx[b.k] = { t: Date.now(), failed: true, days: (wx[b.k] || {}).days || {} }; });
+      } finally {
+        batch.forEach((b) => wxBusy.delete(b.k));
+      }
+    }
+    if (need.length) {
+      store.set('xmascal-wx', wx);
+      clearTimeout(wxRenderTimer);
+      wxRenderTimer = setTimeout(render, 50);
+    }
+  }
 
   // ---------- Events ----------
   document.addEventListener('click', (e) => {

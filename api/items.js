@@ -77,6 +77,14 @@ function sanitise(input, existing = {}) {
   if ('title' in input) out.title = clean(input.title, 120);
   if ('notes' in input) out.notes = clean(input.notes, 600);
   if ('by' in input) out.by = clean(input.by, 40);
+  if ('lat' in input || 'lon' in input) {
+    const lat = Number(input.lat), lon = Number(input.lon);
+    const ok = Number.isFinite(lat) && Number.isFinite(lon) && lat < -30 && lat > -50 && lon > 165 && lon < 180;
+    out.lat = ok ? Math.round(lat * 1000) / 1000 : null;
+    out.lon = ok ? Math.round(lon * 1000) / 1000 : null;
+  }
+  if ('area' in input) out.area = clean(input.area, 60);
+  if ('chosen' in input) out.chosen = !!input.chosen;
   if ('time' in input) { const t = clean(input.time, 5); if (!isTime(t)) throw new Error('Bad time'); out.time = t; }
   if (!out.title) throw new Error('Please add a title');
   // Calendar entries need a day; people and place suggestions don't
