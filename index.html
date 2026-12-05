@@ -361,7 +361,8 @@
   const PARTS = { day: '☀️ Day', evening: '🌙 Evening' };
   const EVENING_FROM = '17:00';
   // Older entries without a part go by their time (5pm onwards = evening)
-  const HOME = { name: 'Hamilton', lat: -37.787, lon: 175.279 };   // whose weather shows on days with no place chosen
+  // Where everyone starts from: drive times, directions and the default weather
+  const HOME = { name: 'Home', address: '102 Webster Road, Matangi, New Zealand', lat: -37.808, lon: 175.392 };
   const PLACES = (window.NZ_PLACES || []).map(([name, area, lat, lon]) => ({ name, area, lat, lon }));
   const NORTH_ISLAND = /Northland|Auckland|Waikato|Bay of Plenty|Gisborne|Hawke|Taranaki|Manawat|Wellington/i;
   const isCal = (i) => i.type === 'plan' || i.type === 'idea';
@@ -838,7 +839,7 @@
   }
 
   // ---------- Drive times (OpenStreetMap routing, with a straight-line estimate as backup) ----------
-  const drive = store.get('xmascal-drive', {});
+  const drive = store.get('xmascal-drive-home', {});
   const driveBusy = new Set();
   let driveFailedAt = 0;
   const kmBetween = (a, b) => {
@@ -859,8 +860,8 @@
     const d = drive[wxKey(it.lat, it.lon)];
     const sec = d ? d.s : (km * 1.35) / 70 * 3600;
     const dist = d ? Math.round(d.m / 1000) : Math.round(km * 1.35);
-    const url = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(HOME.name + ', New Zealand')}&destination=${it.lat},${it.lon}&travelmode=driving`;
-    return `<a class="drive" href="${url}" target="_blank" rel="noopener">🚗 ${d ? '' : '~'}${fmtDur(sec)} <span>· ${dist} km from ${esc(HOME.name)} · Directions ›</span></a>`;
+    const url = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(HOME.address)}&destination=${it.lat},${it.lon}&travelmode=driving`;
+    return `<a class="drive" href="${url}" target="_blank" rel="noopener">🚗 ${d ? '' : '~'}${fmtDur(sec)} <span>· ${dist} km from home · Directions ›</span></a>`;
   }
   async function ensureDrive(places) {
     if (Date.now() - driveFailedAt < 10 * 60 * 1000) return;
@@ -882,7 +883,7 @@
         const s = data.durations[0][i + 1], m = data.distances ? data.distances[0][i + 1] : null;
         if (s != null) drive[b.k] = { s, m: m != null ? m : kmBetween(HOME, b) * 1350 };
       });
-      store.set('xmascal-drive', drive);
+      store.set('xmascal-drive-home', drive);
       render();
     } catch { driveFailedAt = Date.now(); }
     finally { batch.forEach((b) => driveBusy.delete(b.k)); }
