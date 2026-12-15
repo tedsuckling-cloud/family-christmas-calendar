@@ -1,11 +1,14 @@
 // Prestidge Day food list. Completely separate from the family planner's data:
 // it only reads and writes the "prestige:" keys, never the planner's.
 import { hashStore } from '../lib/db.js';
+import { put, del } from '@vercel/blob';
 
 const items = hashStore('prestige:items');
 const info = hashStore('prestige:info');
+const photos = hashStore('prestige:photos');
+const hasBlob = !!process.env.BLOB_READ_WRITE_TOKEN;
 
-const SECTIONS = ['requests', 'snacks', 'mains', 'sweets', 'plates', 'others'];
+const SECTIONS = ['requests', 'snacks', 'mains', 'sweets', 'plates', 'others', 'games'];
 const INFO_FIELDS = { when: 80, time: 60, venue: 120, address: 160, details: 600, date: 10, wplace: 80, lat: 12, lon: 12 };
 const clean = (v, max) => String(v ?? '').trim().slice(0, max);
 const parse = (v) => (typeof v === 'string' ? JSON.parse(v) : v);
@@ -38,10 +41,11 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   try {
     if (req.method === 'GET') {
-      const [all, inf] = await Promise.all([items.all(), info.all()]);
+      const [all, inf, ph] = await Promise.all([items.all(), info.all(), photos.all()]);
       return res.status(200).json({
         items: Object.values(all).map(parse),
         info: inf,
+        photos: Object.values(ph).map(parse).sort((a, b) => a.created - b.created),
         storage: items.live ? 'database' : 'memory',
       });
     }
@@ -87,6 +91,28 @@ export default async function handler(req, res) {
         item.updated = Date.now();
         await items.set(item.id, JSON.stringify(item));
         return res.status(200).json({ item });
+      }
+      // Photos: the page shrinks them to ~1600px JPEG first, so they arrive well under the upload limit
+      if (body.action === 'photo-add') {
+        const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(body.data || ''));
+        if (!m) throw new Error("That file isn't a photo");
+        const buf = Buffer.from(m[2], 'base64');
+        if (buf.length > 3.5e6) throw new Error('That photo is too big');
+        const id = newId();
+        let url = body.data; // local testing only (no Blob store)
+        if (hasBlob) url = (await put(`prestidge/${id}.${m[1] === 'jpeg' ? 'jpg' : m[1]}`, buf, { access: 'public', contentType: `image/${m[1]}`, addRandomSuffix: true })).url;
+        const photo = { id, url, by: clean(body.by, 40), w: Number(body.w) || 0, h: Number(body.h) || 0, created: Date.now() };
+        await photos.set(id, JSON.stringify(photo));
+        return res.status(200).json({ photo });
+      }
+      if (body.action === 'photo-del') {
+        const cur = await photos.get(String(body.id || ''));
+        if (cur) {
+          const ph = parse(cur);
+          if (hasBlob && /^https:/.test(ph.url)) await del(ph.url).catch(() => {});
+          await photos.del(ph.id);
+        }
+        return res.status(200).json({ ok: true });
       }
       if (body.action === 'delete') {
         await items.del(String(body.id || ''));

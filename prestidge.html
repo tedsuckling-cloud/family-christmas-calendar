@@ -6,12 +6,20 @@
 <title>Prestidge Day</title>
 <meta name="description" content="Who's bringing what for Prestidge Day">
 <meta name="robots" content="noindex, nofollow">
-<link rel="icon" type="image/svg+xml" href="/prestige-icon.svg">
-<meta name="theme-color" content="#0f6e6e">
+<link rel="icon" type="image/png" href="/icons/prestidge-192.png">
+<link rel="manifest" href="/prestidge.webmanifest">
+<link rel="apple-touch-icon" href="/icons/prestidge-apple-touch.png">
+<meta name="theme-color" content="#b3122b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Prestidge Day">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #f6f3ec; --card: #fff; --ink: #1d2626; --muted: #657070; --line: #e6e1d6;
-    --teal: #0f6e6e; --teal-soft: #e3f1ef; --coral: #e2603f; --coral-soft: #fdebe5;
+    --bg: #fbf6ee; --card: #fff; --ink: #22201c; --muted: #6e6a62; --line: #ece3d3;
+    --teal: #1d6b45; --teal-soft: #e4f1e8; --coral: #c8102e; --coral-soft: #fde8eb;
+    --gold: #d9a21b; --red-deep: #9e0c22;
     --radius: 16px; --shadow: 0 1px 2px rgba(29,38,38,.06), 0 4px 14px rgba(29,38,38,.05);
   }
   * { box-sizing: border-box; }
@@ -24,10 +32,35 @@
   button, input, textarea, select { font: inherit; }
   button { cursor: pointer; }
   .wrap { max-width: 720px; margin: 0 auto; padding: 0 16px; }
-  .hero { background: var(--teal); color: #fff; padding: calc(28px + env(safe-area-inset-top)) 0 64px; }
-  .hero h1 { margin: 0; font-size: 30px; letter-spacing: -.02em; }
-  .hero p { margin: 6px 0 0; opacity: .85; }
-  .info { margin-top: -44px; background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid var(--line); padding: 16px; }
+  .hero { position: relative; overflow: hidden; color: #fff; padding: calc(34px + env(safe-area-inset-top)) 0 70px;
+    background: radial-gradient(120% 90% at 20% 0%, #d81f3a 0%, #b3122b 45%, var(--red-deep) 100%); }
+  .hero .wrap { position: relative; z-index: 2; }
+  .hero h1 { margin: 0; font: 800 36px/1.05 Fraunces, Georgia, serif; letter-spacing: -.01em; }
+  .hero h1 .holly { font-size: 26px; vertical-align: 6px; margin-left: 4px; }
+  .hero p { margin: 8px 0 0; opacity: .9; }
+  .hero .kia { display: inline-block; margin-top: 12px; font-size: 13px; font-weight: 700; letter-spacing: .04em; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.25); border-radius: 999px; padding: 4px 12px; }
+  /* string of fairy lights along the bottom of the header */
+  .lights { position: absolute; left: 0; right: 0; bottom: 46px; height: 30px; z-index: 1; display: flex; justify-content: space-around; pointer-events: none; }
+  .lights::before { content: ""; position: absolute; left: -5%; right: -5%; top: -14px; height: 30px; border-bottom: 2px solid rgba(0,0,0,.28); border-radius: 0 0 50% 50% / 0 0 100% 100%; }
+  .lights i { width: 10px; height: 15px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; margin-top: 10px; animation: twinkle 2.4s ease-in-out infinite; }
+  .lights i:nth-child(4n+1) { background: #ffd34d; box-shadow: 0 0 10px #ffd34d; }
+  .lights i:nth-child(4n+2) { background: #7ee0a1; box-shadow: 0 0 10px #7ee0a1; animation-delay: .6s; }
+  .lights i:nth-child(4n+3) { background: #8fd0ff; box-shadow: 0 0 10px #8fd0ff; animation-delay: 1.2s; }
+  .lights i:nth-child(4n) { background: #fff; box-shadow: 0 0 10px #fff; animation-delay: 1.8s; }
+  .lights i:nth-child(odd) { margin-top: 16px; }
+  @keyframes twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+  .snow { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+  .snow b { position: absolute; top: -10px; color: #fff; opacity: .7; animation: fall linear infinite; font-weight: 400; }
+  @keyframes fall { to { transform: translateY(260px) rotate(180deg); } }
+  @media (prefers-reduced-motion: reduce) { .lights i, .snow b { animation: none; } .snow { display: none; } }
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .pills .kia { margin-top: 0; }
+  .install { cursor: pointer; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.14); color: #fff; font-weight: 700; font-size: 14px; border-radius: 999px; padding: 7px 12px; }
+  .sec-head h2 { font-family: Fraunces, Georgia, serif; font-weight: 700; }
+  .section { border-top: 3px solid var(--teal); }
+  .section:nth-of-type(odd) { border-top-color: var(--coral); }
+  .install-steps { margin: 6px 0 12px; padding-left: 22px; } .install-steps li { margin-bottom: 8px; }
+  .info { position: relative; z-index: 3; margin-top: -44px; background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid var(--line); padding: 16px; }
   .info-row { display: flex; gap: 12px; padding: 8px 0; align-items: flex-start; }
   .info-row + .info-row { border-top: 1px solid var(--line); }
   .info-row .ico { font-size: 20px; width: 28px; text-align: center; flex: 0 0 auto; }
@@ -60,6 +93,17 @@
   .sug button { display: block; width: 100%; text-align: left; border: 0; background: #fff; padding: 9px 12px; border-top: 1px solid var(--line); }
   .sug button:first-child { border-top: 0; }
   .sug small { color: var(--muted); }
+  .cal-btn { border: 1px solid var(--line); background: var(--teal-soft); color: var(--teal); font-weight: 700; border-radius: 999px; padding: 6px 12px; font-size: 14px; margin-top: 6px; }
+  .sheet .big-opt { display: block; width: 100%; text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 14px; padding: 12px 14px; margin-top: 10px; font-weight: 700; color: var(--ink); text-decoration: none; }
+  .sheet .big-opt small { display: block; font-weight: 400; color: var(--muted); }
+  .photos-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 10px; }
+  @media (min-width: 560px) { .photos-grid { grid-template-columns: repeat(4, 1fr); } }
+  .photos-grid button { border: 0; padding: 0; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: var(--bg); }
+  .photos-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .upload-btn { display: inline-flex; align-items: center; gap: 6px; border: 0; background: var(--coral); color: #fff; font-weight: 700; border-radius: 12px; padding: 11px 16px; margin-top: 12px; cursor: pointer; }
+  .upload-btn input { display: none; }
+  .up-status { font-size: 14px; color: var(--muted); margin-top: 8px; }
+  .viewer img { width: 100%; border-radius: 12px; display: block; max-height: 70vh; object-fit: contain; background: #111; }
   .status { font-size: 13px; color: var(--muted); text-align: center; padding: 14px 0 0; min-height: 30px; }
   .status.warn { color: var(--coral); }
 
@@ -111,14 +155,19 @@
 </style>
 </head>
 <body>
-<div class="hero"><div class="wrap">
-  <h1>Prestidge Day</h1>
-  <p>Pop down what you're bringing so we don't end up with five pavlovas.</p>
-</div></div>
+<div class="hero">
+  <div class="snow" id="snow" aria-hidden="true"></div>
+  <div class="wrap">
+    <h1>Prestidge Day <span class="holly" aria-hidden="true">🎄</span></h1>
+    <p>Pop down what you're bringing so we don't end up with five pavlovas.</p>
+    <div class="pills"><span class="kia">🎅 Meri Kirihimete</span><button class="install" id="install-btn" hidden>📲 Add to your home screen</button></div>
+  </div>
+  <div class="lights" aria-hidden="true"></div>
+</div>
 
 <main class="wrap">
   <section class="info" aria-label="When and where">
-    <div class="info-row"><div class="ico">📅</div><div><div class="lbl">When</div><div class="val" id="v-when"></div></div></div>
+    <div class="info-row"><div class="ico">📅</div><div><div class="lbl">When</div><div class="val" id="v-when"></div><button class="cal-btn" id="add-cal" hidden>📅 Add to calendar</button></div></div>
     <div class="info-row"><div class="ico">📍</div><div><div class="lbl">Where</div><div class="val" id="v-venue"></div><div class="val" id="v-address" style="font-weight:400"></div><a id="v-map" target="_blank" rel="noopener" hidden>Open in Maps →</a></div></div>
     <div class="info-row" id="row-details" hidden><div class="ico">📝</div><div><div class="lbl">Good to know</div><div class="val" id="v-details" style="font-weight:400"></div></div></div>
     <div class="info-foot"><button class="btn-link" id="edit-info">Edit when &amp; where</button></div>
@@ -141,7 +190,7 @@ const SECTIONS = [
   { id: 'others', emoji: '🎒', name: 'Others', hint: 'Anything else: drinks, games, chairs, gazebo, sunscreen…' },
 ];
 const API = '/api/prestige';
-let items = [], info = {}, busy = false;
+let items = [], info = {}, photos = [], busy = false;
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -163,7 +212,7 @@ async function load() {
   if (busy) return;
   try {
     const j = await api();
-    items = j.items || []; info = j.info || {};
+    items = j.items || []; info = j.info || {}; photos = j.photos || [];
     setStatus(j.storage === 'memory' ? 'Test mode: nothing is being saved yet.' : '', j.storage === 'memory');
     render();
   } catch (e) { setStatus("Couldn't load the list. Check your connection and refresh.", true); }
@@ -180,6 +229,7 @@ function renderInfo() {
   const q = info.address || info.venue;
   $('v-map').hidden = !q;
   if (q) $('v-map').href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
+  $('add-cal').hidden = !info.date;
   $('row-details').hidden = !info.details;
   $('v-details').textContent = info.details || '';
 }
@@ -190,37 +240,62 @@ const claimsOf = (i) => (Array.isArray(i.claims) ? i.claims : i.claimedBy ? [{ i
 const gotOf = (i) => claimsOf(i).reduce((t, c) => t + (Number(c.n) || 0), 0);
 const isDone = (i) => { const need = needOf(i); return need ? gotOf(i) >= need : claimsOf(i).length > 0; };
 
+// Requests and Games share one layout: an item, plus people signing up to bring it
+const KINDS = {
+  requests: { emoji: '🙋', name: 'Requests', cls: 'requests', hint: "Need something you haven't got? Ask here, and anyone who can bring it taps “I'll bring it”.",
+    ph: 'What do you need?', add: 'Ask', by: 'Asked by', empty: 'No requests yet.', qty: true,
+    one: "I'll bring it", some: "I'll bring some", line1: (n) => `${n} is bringing it`, lineN: (n) => `${n} are each bringing one` },
+  games: { emoji: '🏏', name: 'Games & activities', cls: '', hint: "Backyard cricket, a quiz, Secret Santa, a swim… Add ideas, and tap “I'll bring the gear” if you can.",
+    ph: 'Game or activity idea', add: 'Add', by: 'Idea from', empty: 'No ideas yet. Throw one in!', qty: false,
+    one: "I'll bring the gear", some: "I'll bring the gear", line1: (n) => `${n} is bringing the gear`, lineN: (n) => `${n} are bringing gear` },
+};
+const joinNames = (cl) => cl.map((c) => c.name).join(', ').replace(/, ([^,]*)$/, ' & $1');
+
+function claimSection(kind) {
+  const K = KINDS[kind];
+  const list = items.filter((i) => i.section === kind).sort((a, b) => (kind === 'requests' ? isDone(a) - isDone(b) : 0) || a.created - b.created);
+  const needed = kind === 'requests' ? list.filter((i) => !isDone(i)).length : 0;
+  return `<section class="section ${K.cls}" data-sec="${kind}">
+      <div class="sec-head"><span class="emoji">${K.emoji}</span><h2>${K.name}</h2>${needed ? `<span class="count">${needed} needed</span>` : kind === 'games' && list.length ? `<span class="count">${list.length}</span>` : ''}</div>
+      <div class="hint">${K.hint}</div>
+      <div class="list">${list.length ? list.map((i) => {
+        const need = K.qty ? needOf(i) : null, cl = claimsOf(i), got = gotOf(i), done = kind === 'requests' && isDone(i);
+        // No quantity: anyone can add themselves, even once someone has
+        const btn = !need && cl.length ? `<button class="claim more" data-claim="${esc(i.id)}">+ Me too</button>`
+          : done ? '<span class="edit">Edit</span>' : `<button class="claim" data-claim="${esc(i.id)}">${need > 1 ? K.some : K.one}</button>`;
+        return `
+        <div class="item${done ? ' done' : ''}" data-id="${esc(i.id)}"><span class="dot"></span><div style="min-width:0">
+          <div class="what">${esc(i.what)}${i.qty && K.qty ? `<span class="qty-tag">× ${esc(i.qty)}</span>` : ''}</div>
+          ${i.who ? `<div class="who">${K.by} ${esc(i.who)}</div>` : ''}
+          ${i.notes ? `<div class="notes">${esc(i.notes)}</div>` : ''}
+          ${need ? cl.map((c) => `<div class="claimed">✓ ${esc(c.name)} is bringing ${c.n}</div>`).join('') : cl.length ? `<div class="claimed">✓ ${esc(cl.length > 1 ? K.lineN(joinNames(cl)) : K.line1(cl[0].name))}</div>` : ''}
+          ${need && !done && got ? `<div class="who">${got} of ${need} sorted · <b>${need - got} still needed</b></div>` : ''}
+        </div>${btn}</div>`;
+      }).join('') : `<div class="empty">${K.empty}</div>`}</div>
+      <form class="add" data-sec="${kind}">
+        <input name="what" placeholder="${K.ph}" maxlength="120" aria-label="${K.ph}" required>
+        ${K.qty ? '<input name="qty" class="qty" placeholder="Qty" maxlength="20" inputmode="numeric" aria-label="Quantity">' : ''}
+        <input name="who" class="name" placeholder="Your name" maxlength="40" aria-label="Your name" value="${esc(store.get('prestige-name'))}">
+        <button type="submit">${K.add}</button>
+      </form>
+    </section>`;
+}
+
+function photosHtml() {
+  return `<section class="section" id="photos">
+      <div class="sec-head"><span class="emoji">📸</span><h2>Photos</h2>${photos.length ? `<span class="count">${photos.length}</span>` : ''}</div>
+      <div class="hint">Share your photos from the day so they're all in one place.</div>
+      ${photos.length ? `<div class="photos-grid">${photos.map((p) => `<button data-photo="${esc(p.id)}" aria-label="Open photo${p.by ? ' from ' + esc(p.by) : ''}"><img src="${esc(p.url)}" loading="lazy" alt=""></button>`).join('')}</div>` : '<div class="empty">No photos yet.</div>'}
+      <label class="upload-btn">📷 Add photos<input type="file" id="photo-input" accept="image/*" multiple></label>
+      <div class="up-status" id="up-status"></div>
+    </section>`;
+}
+
 function render() {
   renderInfo();
   const open = document.activeElement && document.activeElement.closest('.add') ? document.activeElement : null;
   if (open) return; // don't wipe what someone is typing
-  const reqs = items.filter((i) => i.section === 'requests').sort((a, b) => isDone(a) - isDone(b) || a.created - b.created);
-  const needed = reqs.filter((i) => !isDone(i)).length;
-  const requestsHtml = `<section class="section requests" data-sec="requests">
-      <div class="sec-head"><span class="emoji">🙋</span><h2>Requests</h2>${needed ? `<span class="count">${needed} needed</span>` : ''}</div>
-      <div class="hint">Need something you haven't got? Ask here, and anyone who can bring it taps “I'll bring it”.</div>
-      <div class="list">${reqs.length ? reqs.map((i) => {
-        const need = needOf(i), cl = claimsOf(i), got = gotOf(i), done = isDone(i);
-        // No quantity: anyone can add themselves, even once it's covered
-        const btn = !need && cl.length ? `<button class="claim more" data-claim="${esc(i.id)}">+ Me too</button>`
-          : done ? '<span class="edit">Edit</span>' : `<button class="claim" data-claim="${esc(i.id)}">${need > 1 ? "I'll bring some" : "I'll bring it"}</button>`;
-        return `
-        <div class="item${done ? ' done' : ''}" data-id="${esc(i.id)}"><span class="dot"></span><div style="min-width:0">
-          <div class="what">${esc(i.what)}${i.qty ? `<span class="qty-tag">× ${esc(i.qty)}</span>` : ''}</div>
-          ${i.who ? `<div class="who">Asked by ${esc(i.who)}</div>` : ''}
-          ${i.notes ? `<div class="notes">${esc(i.notes)}</div>` : ''}
-          ${need ? cl.map((c) => `<div class="claimed">✓ ${esc(c.name)} is bringing ${c.n}</div>`).join('') : cl.length ? `<div class="claimed">✓ ${esc(cl.map((c) => c.name).join(', ').replace(/, ([^,]*)$/, ' & $1'))} ${cl.length > 1 ? 'are each bringing one' : 'is bringing it'}</div>` : ''}
-          ${need && !done && got ? `<div class="who">${got} of ${need} sorted · <b>${need - got} still needed</b></div>` : ''}
-        </div>${btn}</div>`;
-      }).join('') : '<div class="empty">No requests yet.</div>'}</div>
-      <form class="add" data-sec="requests">
-        <input name="what" placeholder="What do you need?" maxlength="120" aria-label="What do you need" required>
-        <input name="qty" class="qty" placeholder="Qty" maxlength="20" inputmode="numeric" aria-label="Quantity">
-        <input name="who" class="name" placeholder="Your name" maxlength="40" aria-label="Your name" value="${esc(store.get('prestige-name'))}">
-        <button type="submit">Ask</button>
-      </form>
-    </section>`;
-  $('sections').innerHTML = requestsHtml + SECTIONS.map((s) => {
+  $('sections').innerHTML = claimSection('requests') + SECTIONS.map((s) => {
     const list = items.filter((i) => i.section === s.id).sort((a, b) => a.created - b.created);
     return `<section class="section" data-sec="${s.id}">
       <div class="sec-head"><span class="emoji">${s.emoji}</span><h2>${s.name}</h2>${list.length ? `<span class="count">${list.length}</span>` : ''}</div>
@@ -238,14 +313,14 @@ function render() {
         <button type="submit">Add</button>
       </form>
     </section>`;
-  }).join('');
+  }).join('') + claimSection('games') + photosHtml();
 }
 
 document.addEventListener('submit', async (e) => {
   const f = e.target.closest('form.add');
   if (!f) return;
   e.preventDefault();
-  const what = f.what.value.trim(), who = f.who.value.trim(), qty = f.qty.value.trim();
+  const what = f.what.value.trim(), who = f.who.value.trim(), qty = f.qty ? f.qty.value.trim() : '';
   if (!what) return;
   store.set('prestige-name', who);
   const btn = f.querySelector('button'); btn.disabled = true; busy = true;
@@ -263,8 +338,11 @@ document.addEventListener('click', (e) => {
   const it = e.target.closest('.item');
   if (it) {
     const i = items.find((x) => x.id === it.dataset.id);
-    return i && i.section === 'requests' ? editRequest(i) : editItem(i);
+    return i && KINDS[i.section] ? editRequest(i) : editItem(i);
   }
+  const ph = e.target.closest('[data-photo]');
+  if (ph) return viewPhoto(photos.find((p) => p.id === ph.dataset.photo));
+  if (e.target.id === 'add-cal') return addToCalendar();
   if (e.target.id === 'edit-info') return editInfo();
   if (e.target.id === 'bd') close();
 });
@@ -282,8 +360,13 @@ async function saveItem(id, fields, btn) {
 
 function claimRequest(i) {
   if (!i) return;
-  const need = needOf(i), left = need ? need - gotOf(i) : 0;
-  sheet(`<h3>Bring “${esc(i.what)}”</h3>
+  const need = i.section === 'requests' ? needOf(i) : null, left = need ? need - gotOf(i) : 0;
+  if (i.section === 'games') {
+    sheet(`<h3>Gear for “${esc(i.what)}”</h3>
+      <p style="margin:0;color:var(--muted)">${claimsOf(i).length ? `${esc(joinNames(claimsOf(i)))} ${claimsOf(i).length > 1 ? 'are' : 'is'} already bringing gear. Add your name too.` : "Pop your name in so everyone knows it's covered."}</p>
+      <label for="c-name">Your name</label><input id="c-name" maxlength="40" value="${esc(store.get('prestige-name'))}">
+      <div class="actions"><span class="grow"></span><button class="ghost" id="c-cancel">Cancel</button><button class="primary" id="c-save">I'll bring the gear</button></div>`);
+  } else sheet(`<h3>Bring “${esc(i.what)}”</h3>
     <p style="margin:0;color:var(--muted)">${i.who ? `${esc(i.who)} asked for ${need ? need : 'this'}. ` : ''}${need ? `<b>${left} still needed.</b>` : claimsOf(i).length ? `${esc(claimsOf(i).map((c) => c.name).join(', '))} ${claimsOf(i).length > 1 ? 'are' : 'is'} already bringing one. Add your name to bring one too.` : "Pop your name in so everyone knows it's sorted."}</p>
     ${need ? `<label for="c-n">How many are you bringing?</label><input id="c-n" type="number" inputmode="numeric" min="1" max="${left}" value="${left}">` : ''}
     <label for="c-name">Your name</label><input id="c-name" maxlength="40" value="${esc(store.get('prestige-name'))}">
@@ -303,12 +386,13 @@ function claimRequest(i) {
 }
 
 function editRequest(i) {
-  sheet(`<h3>Edit request</h3>
-    <label for="r-what">What's needed</label><input id="r-what" maxlength="120" value="${esc(i.what)}">
-    <label for="r-qty">Qty</label><input id="r-qty" maxlength="20" inputmode="numeric" placeholder="e.g. 2" value="${esc(i.qty)}">
-    <label for="r-who">Asked by</label><input id="r-who" maxlength="40" value="${esc(i.who)}">
-    ${claimsOf(i).length ? `<label>Who's bringing it</label>${claimsOf(i).map((c) => `<div style="display:flex;align-items:center;gap:8px;padding:4px 0"><span style="flex:1">${esc(c.name)}${needOf(i) ? ` · ${c.n}` : ''}</span><button class="danger" style="border:0;border-radius:10px;padding:6px 10px;font-weight:700" data-unclaim="${esc(c.id)}">Remove</button></div>`).join('')}` : ''}
-    <label for="r-notes">Notes (optional)</label><textarea id="r-notes" maxlength="300" placeholder="e.g. need 2, any size is fine">${esc(i.notes)}</textarea>
+  const g = i.section === 'games';
+  sheet(`<h3>${g ? 'Edit idea' : 'Edit request'}</h3>
+    <label for="r-what">${g ? 'Game or activity' : "What's needed"}</label><input id="r-what" maxlength="120" value="${esc(i.what)}">
+    ${g ? '' : `<label for="r-qty">Qty</label><input id="r-qty" maxlength="20" inputmode="numeric" placeholder="e.g. 2" value="${esc(i.qty)}">`}
+    <label for="r-who">${g ? 'Idea from' : 'Asked by'}</label><input id="r-who" maxlength="40" value="${esc(i.who)}">
+    ${claimsOf(i).length ? `<label>${g ? 'Bringing the gear' : "Who's bringing it"}</label>${claimsOf(i).map((c) => `<div style="display:flex;align-items:center;gap:8px;padding:4px 0"><span style="flex:1">${esc(c.name)}${needOf(i) ? ` · ${c.n}` : ''}</span><button class="danger" style="border:0;border-radius:10px;padding:6px 10px;font-weight:700" data-unclaim="${esc(c.id)}">Remove</button></div>`).join('')}` : ''}
+    <label for="r-notes">Notes (optional)</label><textarea id="r-notes" maxlength="300" placeholder="${g ? 'e.g. after lunch, need teams of 6' : 'e.g. need 2, any size is fine'}">${esc(i.notes)}</textarea>
     <div class="actions"><button class="danger" id="r-del">Remove</button><span class="grow"></span><button class="ghost" id="r-cancel">Cancel</button><button class="primary" id="r-save">Save</button></div>`);
   $('r-cancel').onclick = close;
   $('r-del').onclick = async () => {
@@ -321,7 +405,7 @@ function editRequest(i) {
       items = items.map((x) => (x.id === i.id ? item : x)); render(); editRequest(item);
     } catch (err) { alertSoft(err.message); }
   }));
-  $('r-save').onclick = () => saveItem(i.id, { qty: $('r-qty').value, what: $('r-what').value, who: $('r-who').value, notes: $('r-notes').value }, $('r-save'));
+  $('r-save').onclick = () => saveItem(i.id, { ...(g ? {} : { qty: $('r-qty').value }), what: $('r-what').value, who: $('r-who').value, notes: $('r-notes').value }, $('r-save'));
 }
 
 function editItem(i) {
@@ -351,6 +435,99 @@ function confirmInline(btn) {
   if (btn.dataset.sure) return true;
   btn.dataset.sure = '1'; btn.textContent = 'Tap again to remove';
   return false;
+}
+
+// ---- Photos ----
+async function shrink(file) {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return { data: c.toDataURL('image/jpeg', 0.82), w: c.width, h: c.height };
+}
+document.addEventListener('change', async (e) => {
+  if (e.target.id !== 'photo-input') return;
+  const files = [...e.target.files]; if (!files.length) return;
+  let by = store.get('prestige-name');
+  if (!by) { by = (prompt('Your name (so people know who took them)?') || '').trim(); if (by) store.set('prestige-name', by); }
+  busy = true; let ok = 0;
+  for (const [k, f] of files.entries()) {
+    $('up-status').textContent = `Uploading ${k + 1} of ${files.length}…`;
+    try { const img = await shrink(f); const { photo } = await api({ action: 'photo-add', by, ...img }); photos.push(photo); ok++; }
+    catch (err) { setStatus(`Couldn't upload ${f.name}: ${err.message}`, true); }
+  }
+  busy = false; render();
+  $('up-status').textContent = ok ? `${ok} photo${ok > 1 ? 's' : ''} added. Thanks!` : '';
+});
+function viewPhoto(p) {
+  if (!p) return;
+  sheet(`<div class="viewer"><img src="${esc(p.url)}" alt=""></div>
+    ${p.by ? `<p style="margin:10px 0 0;color:var(--muted)">From ${esc(p.by)}</p>` : ''}
+    <div class="actions"><button class="danger" id="p-del">Delete</button><span class="grow"></span><a class="ghost" style="border-radius:12px;padding:11px 16px;font-weight:700;text-decoration:none;color:var(--ink)" href="${esc(p.url)}" target="_blank" rel="noopener" download>Save</a><button class="primary" id="p-close">Close</button></div>`);
+  $('p-close').onclick = close;
+  $('p-del').onclick = async () => {
+    if (!confirmInline($('p-del'))) return;
+    try { await api({ action: 'photo-del', id: p.id }); photos = photos.filter((x) => x.id !== p.id); close(); render(); } catch (err) { alertSoft(err.message); }
+  };
+}
+
+// ---- Add to calendar ----
+function parseTimes(t) {
+  const re = /(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?/gi, out = [];
+  let m;
+  while ((m = re.exec(t || '')) && out.length < 2) {
+    let h = +m[1]; const mi = +(m[2] || 0), ap = (m[3] || '').toLowerCase();
+    if (h > 23 || mi > 59) continue;
+    if (ap === 'pm' && h < 12) h += 12; if (ap === 'am' && h === 12) h = 0;
+    if (!ap && h >= 1 && h <= 7) h += 12; // "from 2" means 2pm
+    out.push([h, mi]);
+  }
+  return out;
+}
+const pad = (n) => String(n).padStart(2, '0');
+function nzToUtc(date, h, mi) {
+  const [y, mo, d] = date.split('-').map(Number);
+  const guess = Date.UTC(y, mo - 1, d, h, mi);
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'Pacific/Auckland', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(new Date(guess)).map((p) => [p.type, p.value]));
+  const asNz = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute);
+  return new Date(guess - (asNz - guess));
+}
+const icsUtc = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+function calEvent() {
+  const t = parseTimes(info.time), title = 'Prestidge Day', url = location.origin + '/';
+  const where = [info.venue, info.address].filter(Boolean).join(', ');
+  const desc = `Who's bringing what: ${url}` + (info.details ? `\n\n${info.details}` : '');
+  if (!t.length) {
+    const next = new Date(info.date + 'T12:00:00Z'); next.setUTCDate(next.getUTCDate() + 1);
+    const d1 = info.date.replace(/-/g, ''), d2 = next.toISOString().slice(0, 10).replace(/-/g, '');
+    return { title, where, desc, allDay: true, d1, d2 };
+  }
+  const start = nzToUtc(info.date, ...t[0]);
+  const end = t[1] ? nzToUtc(info.date, ...t[1]) : new Date(start.getTime() + 4 * 3600e3);
+  return { title, where, desc, allDay: false, d1: icsUtc(start), d2: icsUtc(end > start ? end : new Date(start.getTime() + 4 * 3600e3)) };
+}
+function addToCalendar() {
+  const ev = calEvent();
+  const g = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(ev.title)
+    + '&dates=' + ev.d1 + '/' + ev.d2 + '&details=' + encodeURIComponent(ev.desc) + (ev.where ? '&location=' + encodeURIComponent(ev.where) : '') + '&ctz=Pacific/Auckland';
+  sheet(`<h3>Add to calendar</h3>
+    <p style="margin:0;color:var(--muted)">${esc(dayLabel(info.date))}${info.time ? ', ' + esc(info.time) : ' (all day)'}${ev.where ? ' · ' + esc(ev.where) : ''}</p>
+    <a class="big-opt" href="${esc(g)}" target="_blank" rel="noopener">Google Calendar<small>Android phones and Gmail</small></a>
+    <button class="big-opt" id="ics">Apple, Outlook or other<small>Downloads a calendar file to open</small></button>
+    <div class="actions"><span class="grow"></span><button class="ghost" id="cal-close">Close</button></div>`);
+  $('cal-close').onclick = close;
+  $('ics').onclick = () => {
+    const esc2 = (v) => String(v).replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n');
+    const when = ev.allDay ? [`DTSTART;VALUE=DATE:${ev.d1}`, `DTEND;VALUE=DATE:${ev.d2}`] : [`DTSTART:${ev.d1}`, `DTEND:${ev.d2}`];
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Prestidge Day//EN', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
+      `UID:prestidge-day-${info.date}@${location.hostname}`, `DTSTAMP:${icsUtc(new Date())}`, ...when,
+      `SUMMARY:${esc2(ev.title)}`, ev.where ? `LOCATION:${esc2(ev.where)}` : '', `DESCRIPTION:${esc2(ev.desc)}`, `URL:${location.origin}/`,
+      'END:VEVENT', 'END:VCALENDAR'].filter(Boolean).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' })); a.download = 'Prestidge-Day.ics';
+    document.body.appendChild(a); a.click(); a.remove();
+  };
 }
 
 // ---- Weather (Open-Meteo, free, no key) ----
@@ -457,6 +634,38 @@ function editInfo() {
 }
 
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+
+// ---- Festive bits ----
+document.querySelector('.lights').innerHTML = '<i></i>'.repeat(Math.max(10, Math.round(innerWidth / 40)));
+$('snow').innerHTML = Array.from({ length: 18 }, () => `<b style="left:${Math.random() * 100}%;font-size:${8 + Math.random() * 10}px;animation-duration:${6 + Math.random() * 8}s;animation-delay:-${Math.random() * 10}s">❄</b>`).join('');
+
+// ---- Add to your home screen (like the planner's app) ----
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isMobile = isIos || /android/i.test(navigator.userAgent);
+let installPrompt = null;
+if (!standalone && isMobile) $('install-btn').hidden = false;
+addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; if (!standalone) $('install-btn').hidden = false; });
+addEventListener('appinstalled', () => { $('install-btn').hidden = true; installPrompt = null; });
+$('install-btn').onclick = async () => {
+  if (installPrompt) {
+    installPrompt.prompt();
+    const { outcome } = await installPrompt.userChoice;
+    if (outcome === 'accepted') $('install-btn').hidden = true;
+    installPrompt = null; return;
+  }
+  sheet(`<h3>Add to your home screen</h3>${isIos ? `<ol class="install-steps">
+      <li>Open this page in <b>Safari</b>.</li>
+      <li>Tap the <b>Share</b> button (the square with an arrow pointing up).</li>
+      <li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li></ol>` : `<ol class="install-steps">
+      <li>Open the browser menu (<b>⋮</b> at the top right in Chrome).</li>
+      <li>Tap <b>Add to Home screen</b> or <b>Install app</b>.</li></ol>`}
+    <p class="hint" style="margin:0">It then opens full screen like an app, with the pavlova icon.</p>
+    <div class="actions"><span class="grow"></span><button class="primary" id="inst-ok">Got it</button></div>`);
+  $('inst-ok').onclick = close;
+};
+// Only on the Prestidge address: the main address belongs to the other site's app
+if ('serviceWorker' in navigator && location.protocol === 'https:' && /prestid?ge/.test(location.hostname)) navigator.serviceWorker.register('/prestidge-sw.js').catch(() => {});
 load();
 setInterval(() => { if (!$('bd').classList.contains('open') && document.visibilityState === 'visible') load(); }, 20000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') load(); });

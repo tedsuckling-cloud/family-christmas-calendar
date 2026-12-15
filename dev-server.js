@@ -12,7 +12,7 @@ http.createServer(async (req, res) => {
   res.json = (obj) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(obj)); };
   let path = req.url.split('?')[0];
   // Mimic middleware.js: a "prestidge" address only ever shows the Prestidge Day page
-  if (/prestid?ge/.test(req.headers.host || '') && !['/api/prestige', '/prestige-icon.svg', '/prestidge.html'].includes(path)) {
+  if (/prestid?ge/.test(req.headers.host || '') && !['/api/prestige', '/prestige-icon.svg', '/prestidge.html', '/prestidge.webmanifest', '/prestidge-sw.js'].includes(path) && !path.startsWith('/icons/prestidge-')) {
     if (path.startsWith('/api/')) { res.statusCode = 404; return res.end('Not found'); }
     path = '/prestidge.html';
   }
