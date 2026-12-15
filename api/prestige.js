@@ -23,6 +23,7 @@ function sanitise(input, base) {
   if ('section' in input) out.section = SECTIONS.includes(input.section) ? input.section : 'snacks';
   if ('what' in input) out.what = clean(input.what, 120);
   if ('who' in input) out.who = clean(input.who, 40);
+  if ('who' in input && !out.who) throw new Error('Please add your name');
   if ('notes' in input) out.notes = clean(input.notes, 300);
   if ('qty' in input) out.qty = clean(input.qty, 20);
   if (!out.what) throw new Error(out.section === 'requests' ? 'Please say what you need' : 'Please say what you are bringing');
@@ -94,6 +95,7 @@ export default async function handler(req, res) {
       }
       // Photos: the page shrinks them to ~1600px JPEG first, so they arrive well under the upload limit
       if (body.action === 'photo-add') {
+        if (!clean(body.by, 40)) throw new Error('Please add your name');
         const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(body.data || ''));
         if (!m) throw new Error("That file isn't a photo");
         const buf = Buffer.from(m[2], 'base64');
@@ -101,6 +103,7 @@ export default async function handler(req, res) {
         const id = newId();
         let url = body.data; // local testing only (no Blob store)
         if (hasBlob) url = (await put(`prestidge/${id}.${m[1] === 'jpeg' ? 'jpg' : m[1]}`, buf, { access: 'public', contentType: `image/${m[1]}`, addRandomSuffix: true })).url;
+        if (!clean(body.by, 40)) throw new Error('Please add your name');
         const photo = { id, url, by: clean(body.by, 40), w: Number(body.w) || 0, h: Number(body.h) || 0, created: Date.now() };
         await photos.set(id, JSON.stringify(photo));
         return res.status(200).json({ photo });

@@ -104,6 +104,8 @@
   .upload-btn input { display: none; }
   .up-status { font-size: 14px; color: var(--muted); margin-top: 8px; }
   .viewer img { width: 100%; border-radius: 12px; display: block; max-height: 70vh; object-fit: contain; background: #111; }
+  input.need { border-color: var(--coral) !important; background: var(--coral-soft) !important; }
+  input.need::placeholder { color: var(--coral); }
   .status { font-size: 13px; color: var(--muted); text-align: center; padding: 14px 0 0; min-height: 30px; }
   .status.warn { color: var(--coral); }
 
@@ -275,7 +277,7 @@ function claimSection(kind) {
       <form class="add" data-sec="${kind}">
         <input name="what" placeholder="${K.ph}" maxlength="120" aria-label="${K.ph}" required>
         ${K.qty ? '<input name="qty" class="qty" placeholder="Qty" maxlength="20" inputmode="numeric" aria-label="Quantity">' : ''}
-        <input name="who" class="name" placeholder="Your name" maxlength="40" aria-label="Your name" value="${esc(store.get('prestige-name'))}">
+        <input name="who" class="name" placeholder="Your name" maxlength="40" aria-label="Your name" required value="${esc(store.get('prestige-name'))}">
         <button type="submit">${K.add}</button>
       </form>
     </section>`;
@@ -286,7 +288,8 @@ function photosHtml() {
       <div class="sec-head"><span class="emoji">📸</span><h2>Photos</h2>${photos.length ? `<span class="count">${photos.length}</span>` : ''}</div>
       <div class="hint">Share your photos from the day so they're all in one place.</div>
       ${photos.length ? `<div class="photos-grid">${photos.map((p) => `<button data-photo="${esc(p.id)}" aria-label="Open photo${p.by ? ' from ' + esc(p.by) : ''}"><img src="${esc(p.url)}" loading="lazy" alt=""></button>`).join('')}</div>` : '<div class="empty">No photos yet.</div>'}
-      <label class="upload-btn">📷 Add photos<input type="file" id="photo-input" accept="image/*" multiple></label>
+      <div class="add" style="margin-top:12px"><input id="photo-name" class="name" placeholder="Your name" maxlength="40" aria-label="Your name" required value="${esc(store.get('prestige-name'))}"></div>
+      <label class="upload-btn" style="margin-top:8px">📷 Add photos<input type="file" id="photo-input" accept="image/*" multiple></label>
       <div class="up-status" id="up-status"></div>
     </section>`;
 }
@@ -309,7 +312,7 @@ function render() {
       <form class="add" data-sec="${s.id}">
         <input name="what" placeholder="What are you bringing?" maxlength="120" aria-label="What are you bringing to ${s.name}" required>
         <input name="qty" class="qty" placeholder="Qty" maxlength="20" inputmode="numeric" aria-label="Quantity">
-        <input name="who" class="name" placeholder="Your name" maxlength="40" aria-label="Your name" value="${esc(store.get('prestige-name'))}">
+        <input name="who" class="name" placeholder="Your name" maxlength="40" aria-label="Your name" required value="${esc(store.get('prestige-name'))}">
         <button type="submit">Add</button>
       </form>
     </section>`;
@@ -321,7 +324,8 @@ document.addEventListener('submit', async (e) => {
   if (!f) return;
   e.preventDefault();
   const what = f.what.value.trim(), who = f.who.value.trim(), qty = f.qty ? f.qty.value.trim() : '';
-  if (!what) return;
+  if (!what) { f.what.focus(); return; }
+  if (!who) { needName(f.who); return; }
   store.set('prestige-name', who);
   const btn = f.querySelector('button'); btn.disabled = true; busy = true;
   try {
@@ -351,7 +355,19 @@ function sheet(html) { $('sheet').innerHTML = html; $('bd').classList.add('open'
 function close() { $('bd').classList.remove('open'); }
 function alertSoft(msg) { setStatus(msg, true); setTimeout(load, 3000); }
 
+// A name is compulsory everywhere something gets added
+function needName(input, msgEl) {
+  input.classList.add('need'); input.focus();
+  input.placeholder = 'Add your name first';
+  if (msgEl) msgEl.textContent = 'Add your name first.';
+  input.addEventListener('input', () => input.classList.remove('need'), { once: true });
+}
+
 async function saveItem(id, fields, btn) {
+  if ('who' in fields && !String(fields.who).trim()) {
+    const el = $('e-who') || $('r-who'); if (el) needName(el);
+    btn.textContent = 'Add a name first'; setTimeout(() => (btn.textContent = 'Save'), 2500); return;
+  }
   try {
     const { item } = await api({ action: 'update', id, fields });
     items = items.map((x) => (x.id === id ? item : x)); close(); render();
@@ -424,6 +440,7 @@ function editItem(i) {
   };
   $('e-save').onclick = async () => {
     try {
+      if (!$('e-who').value.trim()) { needName($('e-who')); return; }
       const { item } = await api({ action: 'update', id: i.id, fields: { qty: $('e-qty').value, what: $('e-what').value, who: $('e-who').value, section: $('e-sec').value, notes: $('e-notes').value } });
       items = items.map((x) => (x.id === i.id ? item : x)); close(); render();
     } catch (err) { $('e-save').textContent = err.message; setTimeout(() => ($('e-save').textContent = 'Save'), 2500); }
@@ -449,8 +466,9 @@ async function shrink(file) {
 document.addEventListener('change', async (e) => {
   if (e.target.id !== 'photo-input') return;
   const files = [...e.target.files]; if (!files.length) return;
-  let by = store.get('prestige-name');
-  if (!by) { by = (prompt('Your name (so people know who took them)?') || '').trim(); if (by) store.set('prestige-name', by); }
+  const by = $('photo-name').value.trim();
+  if (!by) { e.target.value = ''; needName($('photo-name'), $('up-status')); return; }
+  store.set('prestige-name', by);
   busy = true; let ok = 0;
   for (const [k, f] of files.entries()) {
     $('up-status').textContent = `Uploading ${k + 1} of ${files.length}…`;
