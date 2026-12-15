@@ -21,7 +21,7 @@ Until a database is connected, the site shows a red "Test mode" message and noth
 
 ## Prestidge Day page (kept separate)
 
-A bring-a-plate list for Prestidge Day: Snacks, Mains, Sweets, Plates & bits, plus an editable When & Where.
+A bring-a-plate list for Prestidge Day: Snacks, Mains, Sweets, Plates & bits, Others, plus an editable When & Where.
 It has its own data (`prestige:` keys in the same database) and never links to, or loads anything from, the planner.
 
 To give the Prestidge crowd an address that can't reach the planner:

@@ -5,7 +5,7 @@ import { hashStore } from '../lib/db.js';
 const items = hashStore('prestige:items');
 const info = hashStore('prestige:info');
 
-const SECTIONS = ['snacks', 'mains', 'sweets', 'plates'];
+const SECTIONS = ['snacks', 'mains', 'sweets', 'plates', 'others'];
 const INFO_FIELDS = { when: 80, venue: 120, address: 160, details: 600 };
 const clean = (v, max) => String(v ?? '').trim().slice(0, max);
 const parse = (v) => (typeof v === 'string' ? JSON.parse(v) : v);
