@@ -64,7 +64,9 @@
   .add { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
   .add input { flex: 1 1 100%; min-width: 0; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: #fbfaf7; }
   .add input.name { flex: 1 1 120px; }
-  @media (min-width: 560px) { .add input { flex: 1 1 200px; } .add input.name { flex: 0 1 150px; } }
+  .add input.qty { flex: 0 0 68px; text-align: center; }
+  .qty-tag { display: inline-block; font-size: 13px; font-weight: 700; color: var(--coral); background: var(--coral-soft); border-radius: 999px; padding: 0 8px; margin-left: 6px; vertical-align: 2px; }
+  @media (min-width: 560px) { .add input { flex: 1 1 200px; } .add input.name { flex: 0 1 150px; } .add input.qty { flex: 0 0 68px; } }
   .add input:focus, .sheet input:focus, .sheet textarea:focus { outline: 2px solid var(--teal); outline-offset: -1px; background: #fff; }
   .add button { border: 0; background: var(--coral); color: #fff; font-weight: 700; border-radius: 12px; padding: 10px 16px; }
   .add button:disabled { opacity: .5; }
@@ -165,13 +167,14 @@ function render() {
       <div class="hint">Need something you haven't got? Ask here, and anyone who can bring it taps “I'll bring it”.</div>
       <div class="list">${reqs.length ? reqs.map((i) => `
         <div class="item${i.claimedBy ? ' done' : ''}" data-id="${esc(i.id)}"><span class="dot"></span><div style="min-width:0">
-          <div class="what">${esc(i.what)}</div>
+          <div class="what">${esc(i.what)}${i.qty ? `<span class="qty-tag">× ${esc(i.qty)}</span>` : ''}</div>
           ${i.who ? `<div class="who">Asked by ${esc(i.who)}</div>` : ''}
           ${i.notes ? `<div class="notes">${esc(i.notes)}</div>` : ''}
           ${i.claimedBy ? `<div class="claimed">✓ ${esc(i.claimedBy)} is bringing it</div>` : ''}
         </div>${i.claimedBy ? '<span class="edit">Edit</span>' : `<button class="claim" data-claim="${esc(i.id)}">I'll bring it</button>`}</div>`).join('') : '<div class="empty">No requests yet.</div>'}</div>
       <form class="add" data-sec="requests">
         <input name="what" placeholder="What do you need?" maxlength="120" aria-label="What do you need" required>
+        <input name="qty" class="qty" placeholder="Qty" maxlength="20" inputmode="numeric" aria-label="Quantity">
         <input name="who" class="name" placeholder="Your name" maxlength="40" aria-label="Your name" value="${esc(store.get('prestige-name'))}">
         <button type="submit">Ask</button>
       </form>
@@ -183,12 +186,13 @@ function render() {
       <div class="hint">${s.hint}</div>
       <div class="list">${list.length ? list.map((i) => `
         <div class="item" data-id="${esc(i.id)}"><span class="dot"></span><div>
-          <div class="what">${esc(i.what)}</div>
+          <div class="what">${esc(i.what)}${i.qty ? `<span class="qty-tag">× ${esc(i.qty)}</span>` : ''}</div>
           ${i.who ? `<div class="who">${esc(i.who)}</div>` : ''}
           ${i.notes ? `<div class="notes">${esc(i.notes)}</div>` : ''}
         </div><span class="edit">Edit</span></div>`).join('') : '<div class="empty">Nothing yet. Be the first!</div>'}</div>
       <form class="add" data-sec="${s.id}">
         <input name="what" placeholder="What are you bringing?" maxlength="120" aria-label="What are you bringing to ${s.name}" required>
+        <input name="qty" class="qty" placeholder="Qty" maxlength="20" inputmode="numeric" aria-label="Quantity">
         <input name="who" class="name" placeholder="Your name" maxlength="40" aria-label="Your name" value="${esc(store.get('prestige-name'))}">
         <button type="submit">Add</button>
       </form>
@@ -200,12 +204,12 @@ document.addEventListener('submit', async (e) => {
   const f = e.target.closest('form.add');
   if (!f) return;
   e.preventDefault();
-  const what = f.what.value.trim(), who = f.who.value.trim();
+  const what = f.what.value.trim(), who = f.who.value.trim(), qty = f.qty.value.trim();
   if (!what) return;
   store.set('prestige-name', who);
   const btn = f.querySelector('button'); btn.disabled = true; busy = true;
   try {
-    const { item } = await api({ action: 'add', item: { section: f.dataset.sec, what, who } });
+    const { item } = await api({ action: 'add', item: { section: f.dataset.sec, what, who, qty } });
     items.push(item);
     document.activeElement.blur();
   } catch (err) { alertSoft(err.message); }
@@ -254,6 +258,7 @@ function claimRequest(i) {
 function editRequest(i) {
   sheet(`<h3>Edit request</h3>
     <label for="r-what">What's needed</label><input id="r-what" maxlength="120" value="${esc(i.what)}">
+    <label for="r-qty">Qty</label><input id="r-qty" maxlength="20" inputmode="numeric" placeholder="e.g. 2" value="${esc(i.qty)}">
     <label for="r-who">Asked by</label><input id="r-who" maxlength="40" value="${esc(i.who)}">
     <label for="r-claim">Who's bringing it</label><input id="r-claim" maxlength="40" placeholder="Leave empty if no one yet" value="${esc(i.claimedBy)}">
     <label for="r-notes">Notes (optional)</label><textarea id="r-notes" maxlength="300" placeholder="e.g. need 2, any size is fine">${esc(i.notes)}</textarea>
@@ -263,13 +268,14 @@ function editRequest(i) {
     if (!confirmInline($('r-del'))) return;
     try { await api({ action: 'delete', id: i.id }); items = items.filter((x) => x.id !== i.id); close(); render(); } catch (err) { alertSoft(err.message); }
   };
-  $('r-save').onclick = () => saveItem(i.id, { what: $('r-what').value, who: $('r-who').value, claimedBy: $('r-claim').value, notes: $('r-notes').value }, $('r-save'));
+  $('r-save').onclick = () => saveItem(i.id, { qty: $('r-qty').value, what: $('r-what').value, who: $('r-who').value, claimedBy: $('r-claim').value, notes: $('r-notes').value }, $('r-save'));
 }
 
 function editItem(i) {
   if (!i) return;
   sheet(`<h3>Edit entry</h3>
     <label for="e-what">What</label><input id="e-what" maxlength="120" value="${esc(i.what)}">
+    <label for="e-qty">Qty</label><input id="e-qty" maxlength="20" inputmode="numeric" placeholder="e.g. 2" value="${esc(i.qty)}">
     <label for="e-who">Who's bringing it</label><input id="e-who" maxlength="40" value="${esc(i.who)}">
     <label for="e-sec">Section</label><select id="e-sec">${SECTIONS.map((s) => `<option value="${s.id}" ${s.id === i.section ? 'selected' : ''}>${s.name}</option>`).join('')}</select>
     <label for="e-notes">Notes (optional)</label><textarea id="e-notes" maxlength="300" placeholder="e.g. serves 10, gluten free">${esc(i.notes)}</textarea>
@@ -281,7 +287,7 @@ function editItem(i) {
   };
   $('e-save').onclick = async () => {
     try {
-      const { item } = await api({ action: 'update', id: i.id, fields: { what: $('e-what').value, who: $('e-who').value, section: $('e-sec').value, notes: $('e-notes').value } });
+      const { item } = await api({ action: 'update', id: i.id, fields: { qty: $('e-qty').value, what: $('e-what').value, who: $('e-who').value, section: $('e-sec').value, notes: $('e-notes').value } });
       items = items.map((x) => (x.id === i.id ? item : x)); close(); render();
     } catch (err) { $('e-save').textContent = err.message; setTimeout(() => ($('e-save').textContent = 'Save'), 2500); }
   };

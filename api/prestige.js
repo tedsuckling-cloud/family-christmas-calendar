@@ -16,6 +16,7 @@ function sanitise(input, base) {
   if ('what' in input) out.what = clean(input.what, 120);
   if ('who' in input) out.who = clean(input.who, 40);
   if ('notes' in input) out.notes = clean(input.notes, 300);
+  if ('qty' in input) out.qty = clean(input.qty, 20);
   if ('claimedBy' in input) out.claimedBy = clean(input.claimedBy, 40);
   if (!out.what) throw new Error(out.section === 'requests' ? 'Please say what you need' : 'Please say what you are bringing');
   return out;
@@ -46,7 +47,7 @@ export default async function handler(req, res) {
 
       if (body.action === 'add') {
         const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
-        const item = sanitise({ section: 'snacks', who: '', notes: '', ...body.item }, { id, created: Date.now() });
+        const item = sanitise({ section: 'snacks', who: '', notes: '', qty: '', ...body.item }, { id, created: Date.now() });
         await items.set(id, JSON.stringify(item));
         return res.status(200).json({ item });
       }
