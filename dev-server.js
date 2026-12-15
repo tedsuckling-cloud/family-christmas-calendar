@@ -11,10 +11,10 @@ http.createServer(async (req, res) => {
   res.status = (code) => { res.statusCode = code; return res; };
   res.json = (obj) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(obj)); };
   let path = req.url.split('?')[0];
-  // Mimic middleware.js: a "prestige" address only ever shows the Prestige Day page
-  if ((req.headers.host || '').includes('prestige') && !['/api/prestige', '/prestige-icon.svg', '/prestige.html'].includes(path)) {
+  // Mimic middleware.js: a "prestidge" address only ever shows the Prestidge Day page
+  if (/prestid?ge/.test(req.headers.host || '') && !['/api/prestige', '/prestige-icon.svg', '/prestidge.html'].includes(path)) {
     if (path.startsWith('/api/')) { res.statusCode = 404; return res.end('Not found'); }
-    path = '/prestige.html';
+    path = '/prestidge.html';
   }
   if (path === '/api/prestige') return prestige(req, res);
   if (req.url.startsWith('/api/items')) return handler(req, res);

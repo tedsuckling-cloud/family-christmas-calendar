@@ -1,4 +1,4 @@
-// Prestige Day food list. Completely separate from the family planner's data:
+// Prestidge Day food list. Completely separate from the family planner's data:
 // it only reads and writes the "prestige:" keys, never the planner's.
 import { hashStore } from '../lib/db.js';
 

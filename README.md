@@ -19,15 +19,15 @@ Until a database is connected, the site shows a red "Test mode" message and noth
 - **Dates covered:** edit `START` and `END` near the top of the script in `index.html`.
 - **Highlighted days:** edit the `SPECIAL` list just below them.
 
-## Prestige Day page (kept separate)
+## Prestidge Day page (kept separate)
 
-A bring-a-plate list for Prestige Day: Snacks, Mains, Sweets, Plates & bits, plus an editable When & Where.
+A bring-a-plate list for Prestidge Day: Snacks, Mains, Sweets, Plates & bits, plus an editable When & Where.
 It has its own data (`prestige:` keys in the same database) and never links to, or loads anything from, the planner.
 
-To give the Prestige crowd an address that can't reach the planner:
-**Vercel → this project → Settings → Domains → Add** a free `.vercel.app` name with "prestige" in it (e.g. `prestige-day.vercel.app`).
-`middleware.js` makes any address containing "prestige" show only the Prestige Day page; the planner and its data return nothing there.
-Share only that address. (The page is also at `/prestige.html` on the main address for family use.)
+To give the Prestidge crowd an address that can't reach the planner:
+**Vercel → this project → Settings → Domains → Add** a free `.vercel.app` name with "prestidge" in it (e.g. `prestidge-day.vercel.app`).
+`middleware.js` makes any address containing "prestidge" show only the Prestidge Day page; the planner and its data return nothing there.
+Share only that address. (The page is also at `/prestidge.html` on the main address for family use.)
 
 ## Run it on your computer
 
