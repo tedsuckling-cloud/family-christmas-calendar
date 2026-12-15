@@ -1,0 +1,78 @@
+// Prestige Day food list. Completely separate from the family planner's data:
+// it only reads and writes the "prestige:" keys, never the planner's.
+import { hashStore } from '../lib/db.js';
+
+const items = hashStore('prestige:items');
+const info = hashStore('prestige:info');
+
+const SECTIONS = ['snacks', 'mains', 'sweets', 'plates'];
+const INFO_FIELDS = { when: 80, venue: 120, address: 160, details: 600 };
+const clean = (v, max) => String(v ?? '').trim().slice(0, max);
+const parse = (v) => (typeof v === 'string' ? JSON.parse(v) : v);
+
+function sanitise(input, base) {
+  const out = { ...base };
+  if ('section' in input) out.section = SECTIONS.includes(input.section) ? input.section : 'snacks';
+  if ('what' in input) out.what = clean(input.what, 120);
+  if ('who' in input) out.who = clean(input.who, 40);
+  if ('notes' in input) out.notes = clean(input.notes, 300);
+  if (!out.what) throw new Error('Please say what you are bringing');
+  return out;
+}
+
+async function readBody(req) {
+  if (req.body && typeof req.body === 'object') return req.body;
+  if (typeof req.body === 'string') return JSON.parse(req.body || '{}');
+  const chunks = [];
+  for await (const c of req) chunks.push(c);
+  return JSON.parse(Buffer.concat(chunks).toString() || '{}');
+}
+
+export default async function handler(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    if (req.method === 'GET') {
+      const [all, inf] = await Promise.all([items.all(), info.all()]);
+      return res.status(200).json({
+        items: Object.values(all).map(parse),
+        info: inf,
+        storage: items.live ? 'database' : 'memory',
+      });
+    }
+
+    if (req.method === 'POST') {
+      const body = await readBody(req);
+
+      if (body.action === 'add') {
+        const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+        const item = sanitise({ section: 'snacks', who: '', notes: '', ...body.item }, { id, created: Date.now() });
+        await items.set(id, JSON.stringify(item));
+        return res.status(200).json({ item });
+      }
+      if (body.action === 'update') {
+        const cur = await items.get(body.id);
+        if (!cur) return res.status(404).json({ error: 'That entry no longer exists' });
+        const item = sanitise(body.fields || {}, { ...parse(cur), updated: Date.now() });
+        await items.set(item.id, JSON.stringify(item));
+        return res.status(200).json({ item });
+      }
+      if (body.action === 'delete') {
+        await items.del(String(body.id || ''));
+        return res.status(200).json({ ok: true });
+      }
+      if (body.action === 'info') {
+        const out = {};
+        for (const [k, max] of Object.entries(INFO_FIELDS)) {
+          if (k in (body.fields || {})) { out[k] = clean(body.fields[k], max); await info.set(k, out[k]); }
+        }
+        return res.status(200).json({ info: out });
+      }
+      return res.status(400).json({ error: 'Unknown action' });
+    }
+
+    res.setHeader('Allow', 'GET, POST');
+    return res.status(405).json({ error: 'Method not allowed' });
+  } catch (err) {
+    return res.status(400).json({ error: err.message || 'Something went wrong' });
+  }
+}
