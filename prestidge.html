@@ -56,6 +56,7 @@
   .item .edit { margin-left: auto; color: var(--muted); font-size: 13px; flex: 0 0 auto; padding-top: 2px; }
   .section.requests { border-color: #f3c9bb; background: linear-gradient(180deg, var(--coral-soft), #fff 90px); }
   .claim { flex: 0 0 auto; border: 0; background: var(--teal); color: #fff; font-weight: 700; font-size: 14px; border-radius: 999px; padding: 7px 12px; margin-left: auto; }
+  .claim.more { background: var(--teal-soft); color: var(--teal); }
   .claimed { font-size: 13px; font-weight: 700; color: var(--teal); margin-top: 2px; }
   .item.done .what { color: var(--muted); }
   .item.done .dot { background: var(--teal); }
@@ -173,13 +174,15 @@ function render() {
       <div class="hint">Need something you haven't got? Ask here, and anyone who can bring it taps “I'll bring it”.</div>
       <div class="list">${reqs.length ? reqs.map((i) => {
         const need = needOf(i), cl = claimsOf(i), got = gotOf(i), done = isDone(i);
-        const btn = done ? '<span class="edit">Edit</span>' : `<button class="claim" data-claim="${esc(i.id)}">${need > 1 ? "I'll bring some" : "I'll bring it"}</button>`;
+        // No quantity: anyone can add themselves, even once it's covered
+        const btn = !need && cl.length ? `<button class="claim more" data-claim="${esc(i.id)}">+ Me too</button>`
+          : done ? '<span class="edit">Edit</span>' : `<button class="claim" data-claim="${esc(i.id)}">${need > 1 ? "I'll bring some" : "I'll bring it"}</button>`;
         return `
         <div class="item${done ? ' done' : ''}" data-id="${esc(i.id)}"><span class="dot"></span><div style="min-width:0">
           <div class="what">${esc(i.what)}${i.qty ? `<span class="qty-tag">× ${esc(i.qty)}</span>` : ''}</div>
           ${i.who ? `<div class="who">Asked by ${esc(i.who)}</div>` : ''}
           ${i.notes ? `<div class="notes">${esc(i.notes)}</div>` : ''}
-          ${cl.map((c) => `<div class="claimed">✓ ${esc(c.name)} ${need ? `is bringing ${c.n}` : 'is bringing it'}</div>`).join('')}
+          ${need ? cl.map((c) => `<div class="claimed">✓ ${esc(c.name)} is bringing ${c.n}</div>`).join('') : cl.length ? `<div class="claimed">✓ ${esc(cl.map((c) => c.name).join(', ').replace(/, ([^,]*)$/, ' & $1'))} ${cl.length > 1 ? 'are each bringing one' : 'is bringing it'}</div>` : ''}
           ${need && !done && got ? `<div class="who">${got} of ${need} sorted · <b>${need - got} still needed</b></div>` : ''}
         </div>${btn}</div>`;
       }).join('') : '<div class="empty">No requests yet.</div>'}</div>
@@ -254,7 +257,7 @@ function claimRequest(i) {
   if (!i) return;
   const need = needOf(i), left = need ? need - gotOf(i) : 0;
   sheet(`<h3>Bring “${esc(i.what)}”</h3>
-    <p style="margin:0;color:var(--muted)">${i.who ? `${esc(i.who)} asked for ${need ? need : 'this'}. ` : ''}${need ? `<b>${left} still needed.</b>` : "Pop your name in so everyone knows it's sorted."}</p>
+    <p style="margin:0;color:var(--muted)">${i.who ? `${esc(i.who)} asked for ${need ? need : 'this'}. ` : ''}${need ? `<b>${left} still needed.</b>` : claimsOf(i).length ? `${esc(claimsOf(i).map((c) => c.name).join(', '))} ${claimsOf(i).length > 1 ? 'are' : 'is'} already bringing one. Add your name to bring one too.` : "Pop your name in so everyone knows it's sorted."}</p>
     ${need ? `<label for="c-n">How many are you bringing?</label><input id="c-n" type="number" inputmode="numeric" min="1" max="${left}" value="${left}">` : ''}
     <label for="c-name">Your name</label><input id="c-name" maxlength="40" value="${esc(store.get('prestige-name'))}">
     <div class="actions"><span class="grow"></span><button class="ghost" id="c-cancel">Cancel</button><button class="primary" id="c-save">I'll bring ${need ? 'these' : 'it'}</button></div>`);

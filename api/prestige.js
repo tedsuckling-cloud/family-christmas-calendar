@@ -79,7 +79,7 @@ export default async function handler(req, res) {
             n = parseInt(body.n, 10);
             if (left <= 0) throw new Error('That one is already sorted');
             if (!(n >= 1 && n <= left)) throw new Error(`Pick between 1 and ${left}`);
-          } else if (claims.length) throw new Error('Someone is already bringing that');
+          } else if (claims.some((c) => c.name.toLowerCase() === name.toLowerCase())) throw new Error("You're already down for this one");
           claims.push({ id: newId(), name, n });
         }
         item.claims = claims;
