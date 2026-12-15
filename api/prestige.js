@@ -5,7 +5,7 @@ import { hashStore } from '../lib/db.js';
 const items = hashStore('prestige:items');
 const info = hashStore('prestige:info');
 
-const SECTIONS = ['snacks', 'mains', 'sweets', 'plates', 'others'];
+const SECTIONS = ['requests', 'snacks', 'mains', 'sweets', 'plates', 'others'];
 const INFO_FIELDS = { when: 80, venue: 120, address: 160, details: 600 };
 const clean = (v, max) => String(v ?? '').trim().slice(0, max);
 const parse = (v) => (typeof v === 'string' ? JSON.parse(v) : v);
@@ -16,7 +16,8 @@ function sanitise(input, base) {
   if ('what' in input) out.what = clean(input.what, 120);
   if ('who' in input) out.who = clean(input.who, 40);
   if ('notes' in input) out.notes = clean(input.notes, 300);
-  if (!out.what) throw new Error('Please say what you are bringing');
+  if ('claimedBy' in input) out.claimedBy = clean(input.claimedBy, 40);
+  if (!out.what) throw new Error(out.section === 'requests' ? 'Please say what you need' : 'Please say what you are bringing');
   return out;
 }
 
