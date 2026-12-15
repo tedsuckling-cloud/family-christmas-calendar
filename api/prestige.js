@@ -6,7 +6,7 @@ const items = hashStore('prestige:items');
 const info = hashStore('prestige:info');
 
 const SECTIONS = ['requests', 'snacks', 'mains', 'sweets', 'plates', 'others'];
-const INFO_FIELDS = { when: 80, venue: 120, address: 160, details: 600 };
+const INFO_FIELDS = { when: 80, venue: 120, address: 160, details: 600, date: 10, wplace: 80, lat: 12, lon: 12 };
 const clean = (v, max) => String(v ?? '').trim().slice(0, max);
 const parse = (v) => (typeof v === 'string' ? JSON.parse(v) : v);
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
@@ -95,7 +95,11 @@ export default async function handler(req, res) {
       if (body.action === 'info') {
         const out = {};
         for (const [k, max] of Object.entries(INFO_FIELDS)) {
-          if (k in (body.fields || {})) { out[k] = clean(body.fields[k], max); await info.set(k, out[k]); }
+          if (!(k in (body.fields || {}))) continue;
+          let v = clean(body.fields[k], max);
+          if (k === 'date' && v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error('Bad date');
+          if ((k === 'lat' || k === 'lon') && v) { const n = Number(v); if (!Number.isFinite(n)) throw new Error('Bad location'); v = String(Math.round(n * 1000) / 1000); }
+          out[k] = v; await info.set(k, v);
         }
         return res.status(200).json({ info: out });
       }

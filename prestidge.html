@@ -38,6 +38,28 @@
   .info-foot { display: flex; justify-content: flex-end; margin-top: 6px; }
   .btn-link { border: 0; background: none; color: var(--teal); font-weight: 700; padding: 6px 2px; }
 
+  .weather { margin-top: 14px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; }
+  .w-head { display: flex; align-items: center; gap: 12px; }
+  .w-big { font-size: 44px; line-height: 1; }
+  .w-temps { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+  .w-temps small { font-size: 16px; color: var(--muted); font-weight: 600; }
+  .w-desc { color: var(--muted); font-size: 14px; }
+  .w-title { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+  .w-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
+  .w-stat { background: var(--bg); border-radius: 12px; padding: 8px 10px; }
+  .w-stat b { display: block; font-size: 15px; }
+  .w-stat span { font-size: 12px; color: var(--muted); }
+  .w-hours { display: flex; gap: 6px; overflow-x: auto; margin-top: 14px; padding-bottom: 4px; scrollbar-width: thin; }
+  .w-hour { flex: 0 0 auto; width: 58px; text-align: center; background: var(--teal-soft); border-radius: 12px; padding: 8px 0; font-size: 13px; }
+  .w-hour .t { color: var(--muted); font-size: 12px; }
+  .w-hour .e { font-size: 20px; display: block; margin: 2px 0; }
+  .w-hour .r { color: #2b6cb0; font-size: 11px; font-weight: 700; display: block; }
+  .w-note { color: var(--muted); font-size: 14px; }
+  .w-src { color: var(--muted); font-size: 11px; margin-top: 8px; text-align: right; }
+  .sug { border: 1px solid var(--line); border-radius: 12px; margin-top: 4px; overflow: hidden; }
+  .sug button { display: block; width: 100%; text-align: left; border: 0; background: #fff; padding: 9px 12px; border-top: 1px solid var(--line); }
+  .sug button:first-child { border-top: 0; }
+  .sug small { color: var(--muted); }
   .status { font-size: 13px; color: var(--muted); text-align: center; padding: 14px 0 0; min-height: 30px; }
   .status.warn { color: var(--coral); }
 
@@ -102,6 +124,8 @@
     <div class="info-foot"><button class="btn-link" id="edit-info">Edit when &amp; where</button></div>
   </section>
 
+  <section class="weather" id="weather" aria-label="Weather forecast"></section>
+
   <div class="status" id="status">Loading…</div>
   <div id="sections"></div>
 </main>
@@ -146,6 +170,7 @@ async function load() {
 }
 
 function renderInfo() {
+  renderWeather();
   const blank = (el, v, txt) => { el.textContent = v || txt; el.classList.toggle('blank', !v); };
   blank($('v-when'), info.when, 'Wednesday, time to be confirmed');
   blank($('v-venue'), info.venue, 'Venue to be decided');
@@ -326,16 +351,105 @@ function confirmInline(btn) {
   return false;
 }
 
+// ---- Weather (Open-Meteo, free, no key) ----
+const WMO = { 0: ['☀️', 'Clear'], 1: ['🌤️', 'Mostly sunny'], 2: ['⛅', 'Partly cloudy'], 3: ['☁️', 'Overcast'], 45: ['🌫️', 'Fog'], 48: ['🌫️', 'Fog'],
+  51: ['🌦️', 'Light drizzle'], 53: ['🌦️', 'Drizzle'], 55: ['🌧️', 'Heavy drizzle'], 56: ['🌧️', 'Freezing drizzle'], 57: ['🌧️', 'Freezing drizzle'],
+  61: ['🌦️', 'Light rain'], 63: ['🌧️', 'Rain'], 65: ['🌧️', 'Heavy rain'], 66: ['🌧️', 'Freezing rain'], 67: ['🌧️', 'Freezing rain'],
+  71: ['🌨️', 'Light snow'], 73: ['🌨️', 'Snow'], 75: ['❄️', 'Heavy snow'], 77: ['🌨️', 'Snow grains'],
+  80: ['🌦️', 'Showers'], 81: ['🌧️', 'Heavy showers'], 82: ['⛈️', 'Violent showers'], 85: ['🌨️', 'Snow showers'], 86: ['🌨️', 'Snow showers'],
+  95: ['⛈️', 'Thunderstorms'], 96: ['⛈️', 'Thunderstorms with hail'], 99: ['⛈️', 'Thunderstorms with hail'] };
+const wmo = (c) => WMO[c] || ['🌡️', 'Unknown'];
+let wx = { key: '', data: null, at: 0 };
+const nzToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Pacific/Auckland' });
+const dayLabel = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-NZ', { weekday: 'long', day: 'numeric', month: 'long' });
+
+async function renderWeather() {
+  const el = $('weather');
+  if (!info.date || !info.lat) {
+    el.dataset.stamp = '';
+    el.innerHTML = `<div class="w-title">Weather</div><div class="w-note">Add the date and town in “Edit when &amp; where” to see the forecast for the day.</div>`;
+    return;
+  }
+  if (wx.key !== `${info.lat},${info.lon},${info.date}`) el.dataset.stamp = '';
+  const head = `<div class="w-title">Weather · ${esc(info.wplace)} · ${dayLabel(info.date)}</div>`;
+  const daysAway = Math.round((new Date(info.date + 'T12:00:00') - new Date(nzToday() + 'T12:00:00')) / 864e5);
+  if (daysAway < 0) { el.innerHTML = head + '<div class="w-note">This day has been and gone.</div>'; return; }
+  if (daysAway > 15) {
+    const from = new Date(new Date(info.date + 'T12:00:00') - 15 * 864e5).toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short' });
+    el.innerHTML = head + `<div class="w-note">Too far out for a forecast yet. It'll appear here from ${from}.</div>`; return;
+  }
+  const key = `${info.lat},${info.lon},${info.date}`;
+  if (wx.key !== key || Date.now() - wx.at > 30 * 60e3) {
+    if (wx.key !== key) el.innerHTML = head + '<div class="w-note">Loading forecast…</div>';
+    try {
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${info.lat}&longitude=${info.lon}&timezone=Pacific%2FAuckland`
+        + `&start_date=${info.date}&end_date=${info.date}`
+        + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant,uv_index_max,sunrise,sunset'
+        + '&hourly=temperature_2m,weather_code,precipitation_probability,wind_speed_10m';
+      const r = await fetch(url); if (!r.ok) throw new Error();
+      wx = { key, data: await r.json(), at: Date.now() };
+    } catch { if (wx.key !== key) el.innerHTML = head + "<div class=\"w-note\">Couldn't load the forecast right now.</div>"; return; }
+  }
+  const stamp = key + wx.at + info.wplace;
+  if (el.dataset.stamp === stamp) return; // unchanged: keep the hourly strip where it's scrolled to
+  el.dataset.stamp = stamp;
+  const d = wx.data.daily, h = wx.data.hourly, [emo, desc] = wmo(d.weather_code[0]);
+  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'], dir = dirs[Math.round((d.wind_direction_10m_dominant[0] || 0) / 45) % 8];
+  const tm = (iso) => new Date(iso).toLocaleTimeString('en-NZ', { hour: 'numeric', minute: '2-digit' }).replace(' ', '').toLowerCase();
+  const hours = h.time.map((t, k) => ({ t, k })).filter(({ t }) => { const hr = +t.slice(11, 13); return hr >= 6 && hr <= 22; });
+  el.innerHTML = head + `
+    <div class="w-head"><div class="w-big">${emo}</div><div>
+      <div class="w-temps">${Math.round(d.temperature_2m_max[0])}° <small>/ ${Math.round(d.temperature_2m_min[0])}°</small></div>
+      <div class="w-desc">${desc}</div></div></div>
+    <div class="w-stats">
+      <div class="w-stat"><b>${d.precipitation_probability_max[0] ?? '–'}%</b><span>Chance of rain</span></div>
+      <div class="w-stat"><b>${(d.precipitation_sum[0] ?? 0).toFixed(1)} mm</b><span>Rain</span></div>
+      <div class="w-stat"><b>${Math.round(d.wind_speed_10m_max[0])} km/h ${dir}</b><span>Wind, gusts ${Math.round(d.wind_gusts_10m_max[0])}</span></div>
+      <div class="w-stat"><b>${Math.round(d.uv_index_max[0] ?? 0)}</b><span>UV index</span></div>
+      <div class="w-stat"><b>${tm(d.sunrise[0])}</b><span>Sunrise</span></div>
+      <div class="w-stat"><b>${tm(d.sunset[0])}</b><span>Sunset</span></div>
+    </div>
+    <div class="w-hours" aria-label="Hour by hour">${hours.map(({ t, k }) => {
+      const hr = +t.slice(11, 13), lbl = hr === 12 ? '12pm' : hr > 12 ? (hr - 12) + 'pm' : hr + 'am';
+      return `<div class="w-hour"><span class="t">${lbl}</span><span class="e">${wmo(h.weather_code[k])[0]}</span><b>${Math.round(h.temperature_2m[k])}°</b><span class="r">${h.precipitation_probability[k] ?? 0}%</span></div>`;
+    }).join('')}</div>
+    <div class="w-src">${daysAway > 7 ? 'Long-range forecast, will firm up closer to the day · ' : ''}Open-Meteo</div>`;
+}
+
 function editInfo() {
   sheet(`<h3>When &amp; where</h3>
     <label for="i-when">When</label><input id="i-when" maxlength="80" placeholder="e.g. Wednesday 30 Dec, from 11am" value="${esc(info.when)}">
+    <label for="i-date">Date (for the forecast)</label><input id="i-date" type="date" value="${esc(info.date)}">
     <label for="i-venue">Venue</label><input id="i-venue" maxlength="120" placeholder="e.g. Hamilton Gardens" value="${esc(info.venue)}">
     <label for="i-address">Address</label><input id="i-address" maxlength="160" placeholder="Street address, for the map link" value="${esc(info.address)}">
+    <label for="i-wplace">Town for the weather</label><input id="i-wplace" maxlength="80" autocomplete="off" placeholder="Start typing, e.g. Raglan" value="${esc(info.wplace)}">
+    <div class="sug" id="i-sug" hidden></div>
     <label for="i-details">Good to know (optional)</label><textarea id="i-details" maxlength="600" placeholder="Parking, BBQ available, bring a chair, rain plan…">${esc(info.details)}</textarea>
     <div class="actions"><span class="grow"></span><button class="ghost" id="i-cancel">Cancel</button><button class="primary" id="i-save">Save</button></div>`);
   $('i-cancel').onclick = close;
+  let picked = info.lat ? { name: info.wplace, lat: info.lat, lon: info.lon } : null, timer;
+  $('i-wplace').oninput = () => {
+    picked = null; clearTimeout(timer);
+    const q = $('i-wplace').value.trim();
+    if (q.length < 2) { $('i-sug').hidden = true; return; }
+    timer = setTimeout(async () => {
+      try {
+        const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=en&format=json&countryCode=NZ`);
+        const res = ((await r.json()).results || []);
+        $('i-sug').innerHTML = res.length ? res.map((p, k) => `<button type="button" data-k="${k}">${esc(p.name)} <small>${esc(p.admin1 || '')}</small></button>`).join('') : '<button type="button" disabled>No NZ places found</button>';
+        $('i-sug').hidden = false;
+        $('i-sug').querySelectorAll('[data-k]').forEach((b) => (b.onclick = () => {
+          const p = res[b.dataset.k]; picked = { name: p.name, lat: p.latitude, lon: p.longitude };
+          $('i-wplace').value = p.name; $('i-sug').hidden = true;
+        }));
+      } catch { $('i-sug').hidden = true; }
+    }, 300);
+  };
   $('i-save').onclick = async () => {
-    const fields = { when: $('i-when').value, venue: $('i-venue').value, address: $('i-address').value, details: $('i-details').value };
+    const typed = $('i-wplace').value.trim();
+    if (typed && !picked) { $('i-wplace').focus(); $('i-save').textContent = 'Pick a town from the list'; setTimeout(() => ($('i-save').textContent = 'Save'), 2500); return; }
+    const fields = { when: $('i-when').value, date: $('i-date').value, venue: $('i-venue').value, address: $('i-address').value, details: $('i-details').value,
+      wplace: picked ? picked.name : '', lat: picked ? picked.lat : '', lon: picked ? picked.lon : '' };
     try { const j = await api({ action: 'info', fields }); info = { ...info, ...j.info }; close(); render(); } catch (err) { alertSoft(err.message); }
   };
 }
