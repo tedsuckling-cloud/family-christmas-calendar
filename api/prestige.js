@@ -6,7 +6,7 @@ const items = hashStore('prestige:items');
 const info = hashStore('prestige:info');
 
 const SECTIONS = ['requests', 'snacks', 'mains', 'sweets', 'plates', 'others'];
-const INFO_FIELDS = { when: 80, venue: 120, address: 160, details: 600, date: 10, wplace: 80, lat: 12, lon: 12 };
+const INFO_FIELDS = { when: 80, time: 60, venue: 120, address: 160, details: 600, date: 10, wplace: 80, lat: 12, lon: 12 };
 const clean = (v, max) => String(v ?? '').trim().slice(0, max);
 const parse = (v) => (typeof v === 'string' ? JSON.parse(v) : v);
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;

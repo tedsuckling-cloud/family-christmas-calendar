@@ -172,7 +172,9 @@ async function load() {
 function renderInfo() {
   renderWeather();
   const blank = (el, v, txt) => { el.textContent = v || txt; el.classList.toggle('blank', !v); };
-  blank($('v-when'), info.when, 'Wednesday, time to be confirmed');
+  // One date picker drives both the "When" line and the forecast; the time is optional text
+  const when = info.date ? dayLabel(info.date) + (info.time ? ', ' + info.time : '') : info.when;
+  blank($('v-when'), when, 'Wednesday, time to be confirmed');
   blank($('v-venue'), info.venue, 'Venue to be decided');
   $('v-address').textContent = info.address || '';
   const q = info.address || info.venue;
@@ -418,8 +420,8 @@ async function renderWeather() {
 
 function editInfo() {
   sheet(`<h3>When &amp; where</h3>
-    <label for="i-when">When</label><input id="i-when" maxlength="80" placeholder="e.g. Wednesday 30 Dec, from 11am" value="${esc(info.when)}">
-    <label for="i-date">Date (for the forecast)</label><input id="i-date" type="date" value="${esc(info.date)}">
+    <label for="i-date">Date</label><input id="i-date" type="date" value="${esc(info.date)}">
+    <label for="i-time">Time (optional)</label><input id="i-time" maxlength="60" placeholder="e.g. from 11am" value="${esc(info.time)}">
     <label for="i-venue">Venue</label><input id="i-venue" maxlength="120" placeholder="e.g. Hamilton Gardens" value="${esc(info.venue)}">
     <label for="i-address">Address</label><input id="i-address" maxlength="160" placeholder="Street address, for the map link" value="${esc(info.address)}">
     <label for="i-wplace">Town for the weather</label><input id="i-wplace" maxlength="80" autocomplete="off" placeholder="Start typing, e.g. Raglan" value="${esc(info.wplace)}">
@@ -448,7 +450,7 @@ function editInfo() {
   $('i-save').onclick = async () => {
     const typed = $('i-wplace').value.trim();
     if (typed && !picked) { $('i-wplace').focus(); $('i-save').textContent = 'Pick a town from the list'; setTimeout(() => ($('i-save').textContent = 'Save'), 2500); return; }
-    const fields = { when: $('i-when').value, date: $('i-date').value, venue: $('i-venue').value, address: $('i-address').value, details: $('i-details').value,
+    const fields = { when: '', time: $('i-time').value, date: $('i-date').value, venue: $('i-venue').value, address: $('i-address').value, details: $('i-details').value,
       wplace: picked ? picked.name : '', lat: picked ? picked.lat : '', lon: picked ? picked.lon : '' };
     try { const j = await api({ action: 'info', fields }); info = { ...info, ...j.info }; close(); render(); } catch (err) { alertSoft(err.message); }
   };
