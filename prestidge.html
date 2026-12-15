@@ -156,22 +156,33 @@ function renderInfo() {
   $('v-details').textContent = info.details || '';
 }
 
+// Number needed = leading number in qty ("4", "4 chairs"); none = one person covers it
+const needOf = (i) => { const n = parseInt(String(i.qty || ''), 10); return n > 0 ? n : null; };
+const claimsOf = (i) => (Array.isArray(i.claims) ? i.claims : i.claimedBy ? [{ id: 'c0', name: i.claimedBy, n: 0 }] : []);
+const gotOf = (i) => claimsOf(i).reduce((t, c) => t + (Number(c.n) || 0), 0);
+const isDone = (i) => { const need = needOf(i); return need ? gotOf(i) >= need : claimsOf(i).length > 0; };
+
 function render() {
   renderInfo();
   const open = document.activeElement && document.activeElement.closest('.add') ? document.activeElement : null;
   if (open) return; // don't wipe what someone is typing
-  const reqs = items.filter((i) => i.section === 'requests').sort((a, b) => !!a.claimedBy - !!b.claimedBy || a.created - b.created);
-  const needed = reqs.filter((i) => !i.claimedBy).length;
+  const reqs = items.filter((i) => i.section === 'requests').sort((a, b) => isDone(a) - isDone(b) || a.created - b.created);
+  const needed = reqs.filter((i) => !isDone(i)).length;
   const requestsHtml = `<section class="section requests" data-sec="requests">
       <div class="sec-head"><span class="emoji">🙋</span><h2>Requests</h2>${needed ? `<span class="count">${needed} needed</span>` : ''}</div>
       <div class="hint">Need something you haven't got? Ask here, and anyone who can bring it taps “I'll bring it”.</div>
-      <div class="list">${reqs.length ? reqs.map((i) => `
-        <div class="item${i.claimedBy ? ' done' : ''}" data-id="${esc(i.id)}"><span class="dot"></span><div style="min-width:0">
+      <div class="list">${reqs.length ? reqs.map((i) => {
+        const need = needOf(i), cl = claimsOf(i), got = gotOf(i), done = isDone(i);
+        const btn = done ? '<span class="edit">Edit</span>' : `<button class="claim" data-claim="${esc(i.id)}">${need > 1 ? "I'll bring some" : "I'll bring it"}</button>`;
+        return `
+        <div class="item${done ? ' done' : ''}" data-id="${esc(i.id)}"><span class="dot"></span><div style="min-width:0">
           <div class="what">${esc(i.what)}${i.qty ? `<span class="qty-tag">× ${esc(i.qty)}</span>` : ''}</div>
           ${i.who ? `<div class="who">Asked by ${esc(i.who)}</div>` : ''}
           ${i.notes ? `<div class="notes">${esc(i.notes)}</div>` : ''}
-          ${i.claimedBy ? `<div class="claimed">✓ ${esc(i.claimedBy)} is bringing it</div>` : ''}
-        </div>${i.claimedBy ? '<span class="edit">Edit</span>' : `<button class="claim" data-claim="${esc(i.id)}">I'll bring it</button>`}</div>`).join('') : '<div class="empty">No requests yet.</div>'}</div>
+          ${cl.map((c) => `<div class="claimed">✓ ${esc(c.name)} ${need ? `is bringing ${c.n}` : 'is bringing it'}</div>`).join('')}
+          ${need && !done && got ? `<div class="who">${got} of ${need} sorted · <b>${need - got} still needed</b></div>` : ''}
+        </div>${btn}</div>`;
+      }).join('') : '<div class="empty">No requests yet.</div>'}</div>
       <form class="add" data-sec="requests">
         <input name="what" placeholder="What do you need?" maxlength="120" aria-label="What do you need" required>
         <input name="qty" class="qty" placeholder="Qty" maxlength="20" inputmode="numeric" aria-label="Quantity">
@@ -241,18 +252,24 @@ async function saveItem(id, fields, btn) {
 
 function claimRequest(i) {
   if (!i) return;
+  const need = needOf(i), left = need ? need - gotOf(i) : 0;
   sheet(`<h3>Bring “${esc(i.what)}”</h3>
-    <p style="margin:0;color:var(--muted)">${i.who ? `${esc(i.who)} asked for this. ` : ''}Pop your name in so everyone knows it's sorted.</p>
+    <p style="margin:0;color:var(--muted)">${i.who ? `${esc(i.who)} asked for ${need ? need : 'this'}. ` : ''}${need ? `<b>${left} still needed.</b>` : "Pop your name in so everyone knows it's sorted."}</p>
+    ${need ? `<label for="c-n">How many are you bringing?</label><input id="c-n" type="number" inputmode="numeric" min="1" max="${left}" value="${left}">` : ''}
     <label for="c-name">Your name</label><input id="c-name" maxlength="40" value="${esc(store.get('prestige-name'))}">
-    <div class="actions"><span class="grow"></span><button class="ghost" id="c-cancel">Cancel</button><button class="primary" id="c-save">I'll bring it</button></div>`);
+    <div class="actions"><span class="grow"></span><button class="ghost" id="c-cancel">Cancel</button><button class="primary" id="c-save">I'll bring ${need ? 'these' : 'it'}</button></div>`);
   $('c-cancel').onclick = close;
-  $('c-save').onclick = () => {
+  $('c-save').onclick = async () => {
     const name = $('c-name').value.trim();
     if (!name) { $('c-name').focus(); return; }
+    const n = need ? parseInt($('c-n').value, 10) : 0;
+    if (need && !(n >= 1 && n <= left)) { $('c-n').focus(); $('c-save').textContent = `Pick 1 to ${left}`; return; }
     store.set('prestige-name', name);
-    saveItem(i.id, { claimedBy: name }, $('c-save'));
+    try {
+      const { item } = await api({ action: 'claim', id: i.id, name, n });
+      items = items.map((x) => (x.id === i.id ? item : x)); close(); render();
+    } catch (err) { $('c-save').textContent = err.message; load(); }
   };
-  setTimeout(() => $('c-name').focus(), 50);
 }
 
 function editRequest(i) {
@@ -260,7 +277,7 @@ function editRequest(i) {
     <label for="r-what">What's needed</label><input id="r-what" maxlength="120" value="${esc(i.what)}">
     <label for="r-qty">Qty</label><input id="r-qty" maxlength="20" inputmode="numeric" placeholder="e.g. 2" value="${esc(i.qty)}">
     <label for="r-who">Asked by</label><input id="r-who" maxlength="40" value="${esc(i.who)}">
-    <label for="r-claim">Who's bringing it</label><input id="r-claim" maxlength="40" placeholder="Leave empty if no one yet" value="${esc(i.claimedBy)}">
+    ${claimsOf(i).length ? `<label>Who's bringing it</label>${claimsOf(i).map((c) => `<div style="display:flex;align-items:center;gap:8px;padding:4px 0"><span style="flex:1">${esc(c.name)}${needOf(i) ? ` · ${c.n}` : ''}</span><button class="danger" style="border:0;border-radius:10px;padding:6px 10px;font-weight:700" data-unclaim="${esc(c.id)}">Remove</button></div>`).join('')}` : ''}
     <label for="r-notes">Notes (optional)</label><textarea id="r-notes" maxlength="300" placeholder="e.g. need 2, any size is fine">${esc(i.notes)}</textarea>
     <div class="actions"><button class="danger" id="r-del">Remove</button><span class="grow"></span><button class="ghost" id="r-cancel">Cancel</button><button class="primary" id="r-save">Save</button></div>`);
   $('r-cancel').onclick = close;
@@ -268,7 +285,13 @@ function editRequest(i) {
     if (!confirmInline($('r-del'))) return;
     try { await api({ action: 'delete', id: i.id }); items = items.filter((x) => x.id !== i.id); close(); render(); } catch (err) { alertSoft(err.message); }
   };
-  $('r-save').onclick = () => saveItem(i.id, { qty: $('r-qty').value, what: $('r-what').value, who: $('r-who').value, claimedBy: $('r-claim').value, notes: $('r-notes').value }, $('r-save'));
+  $('sheet').querySelectorAll('[data-unclaim]').forEach((b) => (b.onclick = async () => {
+    try {
+      const { item } = await api({ action: 'unclaim', id: i.id, claimId: b.dataset.unclaim });
+      items = items.map((x) => (x.id === i.id ? item : x)); render(); editRequest(item);
+    } catch (err) { alertSoft(err.message); }
+  }));
+  $('r-save').onclick = () => saveItem(i.id, { qty: $('r-qty').value, what: $('r-what').value, who: $('r-who').value, notes: $('r-notes').value }, $('r-save'));
 }
 
 function editItem(i) {

@@ -9,6 +9,11 @@ const SECTIONS = ['requests', 'snacks', 'mains', 'sweets', 'plates', 'others'];
 const INFO_FIELDS = { when: 80, venue: 120, address: 160, details: 600 };
 const clean = (v, max) => String(v ?? '').trim().slice(0, max);
 const parse = (v) => (typeof v === 'string' ? JSON.parse(v) : v);
+const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+// Requests can be split between several people ("claims"); the number needed is the
+// leading number in the request's qty, e.g. "4" or "4 chairs". No number = one claim covers it.
+const needOf = (i) => { const n = parseInt(String(i.qty || ''), 10); return n > 0 ? n : null; };
+const claimsOf = (i) => (Array.isArray(i.claims) ? i.claims : i.claimedBy ? [{ id: 'c0', name: i.claimedBy, n: 0 }] : []);
 
 function sanitise(input, base) {
   const out = { ...base };
@@ -17,7 +22,6 @@ function sanitise(input, base) {
   if ('who' in input) out.who = clean(input.who, 40);
   if ('notes' in input) out.notes = clean(input.notes, 300);
   if ('qty' in input) out.qty = clean(input.qty, 20);
-  if ('claimedBy' in input) out.claimedBy = clean(input.claimedBy, 40);
   if (!out.what) throw new Error(out.section === 'requests' ? 'Please say what you need' : 'Please say what you are bringing');
   return out;
 }
@@ -55,6 +59,32 @@ export default async function handler(req, res) {
         const cur = await items.get(body.id);
         if (!cur) return res.status(404).json({ error: 'That entry no longer exists' });
         const item = sanitise(body.fields || {}, { ...parse(cur), updated: Date.now() });
+        await items.set(item.id, JSON.stringify(item));
+        return res.status(200).json({ item });
+      }
+      if (body.action === 'claim' || body.action === 'unclaim') {
+        const cur = await items.get(body.id);
+        if (!cur) return res.status(404).json({ error: 'That request no longer exists' });
+        const item = parse(cur);
+        let claims = claimsOf(item);
+        if (body.action === 'unclaim') {
+          claims = claims.filter((c) => c.id !== body.claimId);
+        } else {
+          const name = clean(body.name, 40);
+          if (!name) throw new Error('Please add your name');
+          const need = needOf(item);
+          let n = 0;
+          if (need) {
+            const left = need - claims.reduce((t, c) => t + (Number(c.n) || 0), 0);
+            n = parseInt(body.n, 10);
+            if (left <= 0) throw new Error('That one is already sorted');
+            if (!(n >= 1 && n <= left)) throw new Error(`Pick between 1 and ${left}`);
+          } else if (claims.length) throw new Error('Someone is already bringing that');
+          claims.push({ id: newId(), name, n });
+        }
+        item.claims = claims;
+        delete item.claimedBy;
+        item.updated = Date.now();
         await items.set(item.id, JSON.stringify(item));
         return res.status(200).json({ item });
       }
